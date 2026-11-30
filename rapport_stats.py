@@ -175,7 +175,11 @@ def _carte_gardien(nom, carte):
         elif s == "BUT":
             g["hc_buts"] = _entier(_a_droite(carte, x, y, ent) or "")
         elif s == "TIRS" and not _voisin(carte, m, "SUBIS"):
-            g["hc_tirs"] = _entier(_a_droite(carte, x, y, ent) or "")
+            f = _fraction(_a_droite(carte, x, y, frac) or "")
+            if f and _voisin(carte, m, "CADRE"):     # nouveau modèle : « Tirs cadrés 1/4 »
+                g["hc_cadres"], g["hc_tirs"] = f
+            else:
+                g["hc_tirs"] = _entier(_a_droite(carte, x, y, ent) or "")
         elif s == "DUELS":
             g["hc_duels"] = _fraction(_a_droite(carte, x, y, frac) or "")
         elif s.startswith("PERTE"):
@@ -186,6 +190,8 @@ def _carte_gardien(nom, carte):
             g["hc_inter"] = _entier(_a_droite(carte, x, y, ent) or "")
         elif s.startswith("P.LOUPE"):
             g["hc_passes_loupees"] = _entier(_a_droite(carte, x, y, ent) or "")
+            # nouveau modèle : « P.Loupé jeu » = passes loupées hors relances loupées
+            g["pl_jeu"] = _voisin(carte, m, "JEU")
         elif s == "S/C":
             f = _fraction(_a_droite(carte, x, y, frac) or "")
             g["hc_fautes_subies"], g["hc_fautes_commises"] = f if f else (None, None)
@@ -198,16 +204,23 @@ def _carte_gardien(nom, carte):
                 g["rel_diff_ok"] = _a_gauche(carte, x, y)
             elif apres.startswith("LOUPE"):
                 g["rel_diff_ko"] = _a_gauche(carte, x, y)
+            else:
+                # nouveau modèle : « 6/8 difficiles » (réussies / tentées)
+                c = [o for o in carte if 0 < x - o[0] <= 70 and abs(o[1] - y) <= TOL and re.fullmatch(frac, o[2])]
+                f = _fraction(min(c, key=lambda o: x - o[0])[2]) if c else None
+                if f:
+                    g["rel_diff_ok"], g["rel_diff_ko"] = f[0], f[1] - f[0]
     return g
 
 
-def _gardiens(mots, equipes):
-    """{0: [gardiens équipe de gauche], 1: [gardiens équipe de droite]}"""
+def _gardiens(mots, equipes, seul=None):
+    """{0: [gardiens équipe de gauche], 1: [gardiens équipe de droite]}.
+    seul = 0 ou 1 : rapport « une équipe », un seul bloc gardien centré, rangé de ce côté."""
     interdits = {"STATISTIQUES", "INDIVIDUELLES", "TOULOUSE"} | {w for e in equipes for w in _sa(e).split()}
     y_min = min((m[1] for m in mots if _sa(m[2]) == "ARRETS"), default=0) - 80
     out = {0: [], 1: []}
-    for cote in (0, 1):
-        zone = [m for m in mots if (m[0] >= 500) == bool(cote) and y_min <= m[1] < BAS]
+    for cote in ((seul,) if seul is not None else (0, 1)):
+        zone = [m for m in mots if (seul is not None or (m[0] >= 500) == bool(cote)) and y_min <= m[1] < BAS]
         noms = [m for m in zone if re.fullmatch(r"[A-ZÀ-Ý][A-ZÀ-Ý.'\-]{1,}", m[2]) and _sa(m[2]) not in interdits]
         lignes_noms = _lignes(noms, 8)
         for i, lg in enumerate(lignes_noms):
@@ -225,7 +238,7 @@ def lire(chemin: str) -> dict:
     """Lit un rapport. Lève ValueError si une page attendue manque."""
     import pymupdf
     doc = pymupdf.open(chemin)
-    collectif, feuilles, mots_gk = None, [], None
+    collectif, feuilles, mots_gk, mots_collectif = None, [], None, None
     for page in doc:
         mots = _mots(page)
         texte = _sa(" ".join(m[2] for m in mots))
@@ -233,17 +246,31 @@ def lire(chemin: str) -> dict:
             continue
         if "COLLECTIVES" in texte and collectif is None:
             collectif = _collectif(mots)
+            mots_collectif = mots
         elif "FEUILLE DE STATS" in texte:
             feuilles.append(_joueurs(mots))
         elif "ARRETS" in texte and "TIRS SUBIS" in texte and mots_gk is None:
             mots_gk = mots
-    if not collectif or len(feuilles) != 2:
+    if not collectif or len(feuilles) not in (1, 2):
         raise ValueError("pages « statistiques collectives » ou « feuille de stats » introuvables")
+    if len(feuilles) == 1:
+        # rapport « une équipe » : une seule feuille ; les deux noms sont lus dans l'en-tête de la page 02
+        y_tirs = min((m[1] for m in mots_collectif if _sa(m[2]) == "TIRS"), default=0)
+        noms = [m for m in mots_collectif if m[1] < y_tirs and re.fullmatch(r"[A-Z][A-Z' .-]{1,}", m[2])
+                and _sa(m[2]) not in ("LE", "MATCH", "STATISTIQUES", "COLLECTIVES")]
+        gauche = [m for m in noms if m[0] < 400]
+        droite = [m for m in noms if m[0] > 600]
+        if not gauche or not droite:
+            raise ValueError("noms des équipes introuvables sur la page des stats collectives")
+        eq_g, eq_d = max(gauche, key=lambda m: m[1])[2], max(droite, key=lambda m: m[1])[2]
+        nom, joueurs = feuilles[0]
+        feuilles = [(eq_g, joueurs if _sa(nom) == _sa(eq_g) else []), (eq_d, joueurs if _sa(nom) == _sa(eq_d) else [])]
     manquantes = [lib for cle, lib, _ in LIGNES if cle not in collectif]
     if manquantes:
         raise ValueError("lignes collectives non lues : " + ", ".join(manquantes))
     equipes = [feuilles[0][0], feuilles[1][0]]
-    gk = _gardiens(mots_gk, equipes) if mots_gk else {0: [], 1: []}
+    seul = None if (feuilles[0][1] and feuilles[1][1]) else (0 if feuilles[0][1] else 1)
+    gk = _gardiens(mots_gk, equipes, seul) if mots_gk else {0: [], 1: []}
     out = {"equipes": equipes, "collectif": {}, "joueurs": [feuilles[0][1], feuilles[1][1]], "gardiens": [gk[0], gk[1]]}
     for cle, _, _ in LIGNES:
         g, d = collectif[cle]
@@ -251,7 +278,7 @@ def lire(chemin: str) -> dict:
         out["collectif"][cle] = (conv(g), conv(d))
         if None in out["collectif"][cle]:
             raise ValueError(f"valeur illisible pour « {cle} » : {g} / {d}")
-    if not out["joueurs"][0] or not out["joueurs"][1]:
+    if not out["joueurs"][0] and not out["joueurs"][1]:
         raise ValueError("tableau des joueurs vide")
     return out
 
@@ -266,11 +293,15 @@ def controler(r: dict, buts_fichier: tuple[int, int]) -> tuple[list[str], list[s
         eq = r["equipes"][k]
         if c["cadres"][k] + c["hors_cadre"][k] + c["contres"][k] != c["tirs"][k]:
             alertes.append(f"{eq} : cadrés + hors cadre + contrés ≠ tirs totaux ({c['tirs'][k]})")
-        for cle, hc, lib in [("tirs", "hc_tirs", "tirs"), ("buts", "hc_buts", "buts"), ("pertes", "hc_pertes", "pertes"), ("recup", "hc_recup", "récupérations"),
+        for cle, hc, lib in [("tirs", "hc_tirs", "tirs"), ("cadres", "hc_cadres", "tirs cadrés"), ("buts", "hc_buts", "buts"), ("pertes", "hc_pertes", "pertes"), ("recup", "hc_recup", "récupérations"),
                              ("inter", "hc_inter", "interceptions"), ("passes_loupees", "hc_passes_loupees", "passes loupées")]:
             if any(hc not in g for g in r["gardiens"][k]):
                 continue                  # ancien modèle de rapport : cette ligne « hors cage » n'existe pas
+            if not r["joueurs"][k] and not r["gardiens"][k]:
+                continue                  # rapport « une équipe » : pas de feuille individuelle pour l'adversaire
             somme = sum(j[cle] or 0 for j in r["joueurs"][k]) + sum(g.get(hc) or 0 for g in r["gardiens"][k])
+            if cle == "passes_loupees":   # « P.Loupé jeu » des gardiens : on rajoute leurs relances loupées
+                somme += sum(g.get("rel_diff_ko") or 0 for g in r["gardiens"][k] if g.get("pl_jeu"))
             if somme != c[cle][k]:
                 alertes.append(f"{eq} : {lib}, somme des joueurs {somme}, total collectif {c[cle][k]}")
         adverse = sum(g.get("tirs_subis") or 0 for g in r["gardiens"][1 - k])
