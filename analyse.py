@@ -116,6 +116,10 @@ def preparer(base, fichiers: dict) -> tuple[dict, list]:
                     jr["id"] = i
                 num = eff.set_index("id_joueur").numero.get(jr["id"]) if len(eff) and jr["id"] in set(eff.id_joueur) else None
                 jr["numero"] = str(num).replace(".0", "") if num is not None and pd.notna(num) and str(num).strip() else ""
+        err_b = rapport_stats.controler_buteurs(r, base.buts[(base.buts.journee == j) & (base.buts.club_dom == dom)], None)
+        if err_b:
+            anomalies.append(controles.Anomalie(controles.BLOQUANT, "rapports", f"{nom} : {' ; '.join(err_b)}. Analyse masquée tant que ce n'est pas corrigé."))
+            continue
         out[(j, dom)] = r
     return out, anomalies, list(nouveaux.values())
 

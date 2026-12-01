@@ -181,8 +181,10 @@ def _rapport(m, base, out, A):
                 raise ValueError(f"équipes {d.get('domicile')}-{d.get('exterieur')} différentes du calendrier")
             if [int(x) for x in d.get("score", [])] != [m["sd"], m["se"]]:
                 raise ValueError(f"score {d.get('score')} différent du calendrier ({m['sd']}-{m['se']})")
+            for x in controle_temps_jeu(d.get("temps_jeu")):
+                A(controles.ALERTE, f"{m['rapport']}.json, temps de jeu : {x} (power play ou chrono gardien resté ouvert ?)")
         except Exception as err:
-            A(controles.ALERTE, f"{m['rapport']}.json : {err}. Cartes et pages de données non publiées.")
+            A(controles.BLOQUANT, f"{m['rapport']}.json : {err}. Cartes et pages de données non publiées.")
             d = None
     # France d'abord (en noir), l'adversaire ensuite (en rouge)
     if m["domicile"] != FRANCE:
@@ -593,6 +595,28 @@ def couloirs(d) -> str:
 
 
 # ------------------------------------------------------------------ temps de jeu
+def controle_temps_jeu(tj) -> list[str]:
+    """Temps de jeu du JSON (secondes) : 1re MT + 2e MT = total, rien au-delà de 20:00 par MT,
+    pas plus d'un gardien, et 5 joueurs au maximum sur le terrain (power play compris)."""
+    if not tj or not tj.get("joueurs"):
+        return []
+    out, MT = [], 1200
+    for p in tj["joueurs"]:
+        m1, m2, t = (float(p.get(k) or 0) for k in ("mt1", "mt2", "total"))
+        if abs(m1 + m2 - t) > 1:
+            out.append(f"{p['nom']} : {m1:.0f} s + {m2:.0f} s ≠ total {t:.0f} s")
+        if m1 > MT + 1 or m2 > MT + 1 or min(m1, m2) < 0:
+            out.append(f"{p['nom']} : temps de mi-temps hors 0-20:00")
+    for k in ("mt1", "mt2"):
+        gk = sum(float(p.get(k) or 0) for p in tj["joueurs"] if p.get("gardien"))
+        ch = sum(float(p.get(k) or 0) for p in tj["joueurs"] if not p.get("gardien"))
+        if gk > MT + 1:
+            out.append(f"{k} : gardiens {gk:.0f} s, plus de 20:00")
+        if gk + ch > 5 * MT + 5:      # 5 joueurs sur le terrain au maximum (power play compris)
+            out.append(f"{k} : {gk + ch:.0f} s joués au total, plus de 5 x 20:00")
+    return out
+
+
 def temps_jeu(d, mobile=False) -> tuple:
     """Sur téléphone, les mi-temps passent sous le nom pour laisser le nom entier."""
     tj = d["temps_jeu"]
