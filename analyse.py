@@ -116,6 +116,24 @@ def preparer(base, fichiers: dict) -> tuple[dict, list]:
                     jr["id"] = i
                 num = eff.set_index("id_joueur").numero.get(jr["id"]) if len(eff) and jr["id"] in set(eff.id_joueur) else None
                 jr["numero"] = str(num).replace(".0", "") if num is not None and pd.notna(num) and str(num).strip() else ""
+        # temps avec le ballon : JSON du générateur à côté du PDF (même nom), contrôlé avant publication
+        js = os.path.splitext(chemin)[0] + ".json"
+        if os.path.exists(js):
+            try:
+                import json
+                p = json.load(open(js, encoding="utf-8")).get("possession")
+                if p:
+                    pp = {rapports._club(k, clubs): v for k, v in p.items()}
+                    pos = [pp.get(r["clubs"][0]), pp.get(r["clubs"][1])]
+                    if None in pos:
+                        raise ValueError("équipes de la possession différentes du match")
+                    if abs(pos[0]["pct"] + pos[1]["pct"] - 100) > 1:
+                        raise ValueError(f"{pos[0]['pct']} % + {pos[1]['pct']} % ≠ 100 %")
+                    if [pos[0]["n"], pos[1]["n"]] != list(r["collectif"]["attaques"]):
+                        raise ValueError(f"possessions {pos[0]['n']}-{pos[1]['n']} ≠ rapport {r['collectif']['attaques'][0]}-{r['collectif']['attaques'][1]}")
+                    r["possession"] = pos
+            except Exception as err:
+                anomalies.append(controles.Anomalie(controles.BLOQUANT, "rapports", f"{os.path.basename(js)} : possession non publiée ({err})."))
         err_b = rapport_stats.controler_buteurs(r, base.buts[(base.buts.journee == j) & (base.buts.club_dom == dom)], None)
         if err_b:
             anomalies.append(controles.Anomalie(controles.BLOQUANT, "rapports", f"{nom} : {' ; '.join(err_b)}. Analyse masquée tant que ce n'est pas corrigé."))
@@ -281,3 +299,17 @@ def carte_joueur_match(journee, lieu, adversaire, score, jr, entete=None):
             f'{case(jr["buts"], "buts", True)}{case(jr["tirs"], "tirs")}{case(jr["cadres"], "cadrés")}'
             f'{case(f"{g}/{t}", "duels gagnés")}{case(jr["pertes"], "pertes")}{case(jr["inter"], "intercept.")}</div>'
             f'<div style="padding: 10px 14px; font-family: {COND}; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; color: {RED}">VOIR L’ANALYSE DU MATCH</div></div>')
+
+
+def bloc_possession(r, noms, mid_w=130):
+    """Temps avec le ballon (si le JSON du générateur l'a fourni et qu'il a passé les contrôles)."""
+    import components as ui
+    p = r.get("possession")
+    if not p:
+        return ""
+    t = lambda s: f"{int(s) // 60} min {int(s) % 60:02d}"
+    nd, ne = noms.get(r["clubs"][0], r["clubs"][0]), noms.get(r["clubs"][1], r["clubs"][1])
+    return (ui.mirror([("Match (%)", p[0]["pct"], p[1]["pct"]), ("1re mi-temps (%)", p[0]["pct_mt1"], p[1]["pct_mt1"]),
+                       ("2e mi-temps (%)", p[0]["pct_mt2"], p[1]["pct_mt2"])], nd, ne, mid_w=mid_w)
+            + f'<div style="display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; color: {MUTED}">'
+              f'<span>{t(p[0]["sec"])} avec le ballon</span><span>{t(p[1]["sec"])} avec le ballon</span></div>')
