@@ -625,7 +625,7 @@ def temps_jeu(d, mobile=False) -> tuple:
                        f'<div style="font-size: 11px; color: {MUTED}; margin-top: 3px">{e(moy.lstrip(" ·"))}</div></div>',
                        d.get("_liens", {}).get(analyse._sa(j["nom"])) if code(tj["equipe"]) == FRANCE else None))
     note = (f'<div style="font-size: 12px; color: {MUTED}; margin-top: 10px; line-height: 1.6">Temps de jeu {"de la " + e(nom_pays(code(tj["equipe"]))) if code(tj["equipe"]) == FRANCE else "de " + e(nom_pays(code(tj["equipe"])))}, '
-            f'relevé en direct pendant le match, chrono arrêté. Barre pleine : 1re mi-temps, barre claire : 2e mi-temps, sur 40 minutes.</div>')
+            f'{"relevé en direct pendant le match, chrono arrêté" if tj.get("source", "EDF") == "EDF" else "source " + e(tj["source"]) + ", " + e(tj.get("precision", ""))}. Barre pleine : 1re mi-temps, barre claire : 2e mi-temps, sur 40 minutes.</div>')
     return head, lignes, note
 
 
