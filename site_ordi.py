@@ -6,7 +6,6 @@ app_mobile.py appelle init(...) puis la page demandée.
 """
 from __future__ import annotations
 
-import os
 import pandas as pd
 import streamlit as st
 
@@ -404,8 +403,7 @@ def page_match():
     m = mm.iloc[0]
     b = base.match(j, dom)
     rapport = X["rapports"].get((j, dom))
-    rclub = X.get("clubs_rapports", {}).get((j, dom))
-    choix = ["resume", "timeline"] + (["rapport"] if rapport else []) + (["club"] if rclub else [])
+    choix = ["resume", "timeline"] + (["rapport"] if rapport else [])
     onglet = X["choix"]("onglet", choix, "resume")
 
     def buteurs(club, align):
@@ -426,23 +424,7 @@ def page_match():
     o.rangee([(f'<div style="padding: 12px 18px 12px 0; font-family: {COND}; font-weight: 700; font-size: 13px; letter-spacing: 0.08em; color: {RED}">FICHE {e(N[c]).upper()} →</div>',
                "club", {"id": c}, "content") for c in (m.dom, m.ext)], style="cards")
     o.fin()
-    onglets_d("match", {"j": j, "dom": dom}, [("resume", "Résumé"), ("timeline", "Timeline")] + ([("rapport", "Analyse du match")] if rapport else [])
-              + ([("club", "Rapport club")] if rclub else []), onglet)
-    if onglet == "club":
-        import club
-        h = club.sections(rclub, N)
-        g, d = st.columns([1.2, 1], gap="large")
-        with g:
-            st.html("".join(h[:3]))
-        with d:
-            st.html("".join(h[3:5]))
-            if rclub["pdf"]:
-                with open(rclub["pdf"], "rb") as f:
-                    st.download_button("Télécharger le rapport club (PDF)", f.read(), file_name=os.path.basename(rclub["pdf"]),
-                                       mime="application/pdf", type="primary")
-        st.html("".join(h[5:]))
-        pied()
-        return
+    onglets_d("match", {"j": j, "dom": dom}, [("resume", "Résumé"), ("timeline", "Timeline")] + ([("rapport", "Analyse du match")] if rapport else []), onglet)
     if onglet == "resume":
         g, d = st.columns([1.3, 1], gap="large")
         txt = T.get(f"match:J{j}:{dom}")
@@ -502,9 +484,7 @@ def page_match():
                     ui.tile(f"{c['duels'][0][0]}-{c['duels'][1][0]}", "duels gagnés", numsize=40),
                     ui.tile(f"{c['inter'][0]}-{c['inter'][1]}", "interceptions", numsize=40), mt=14)
                     + kick("Face-à-face complet", mt=28) + '<div style="height: 12px"></div>'
-                    + card(analyse.miroir(analyse.face_a_face(r), N[m.dom], N[m.ext], mid_w=170, taille=18), 20)
-                    + ((kick("Temps avec le ballon", mt=28) + '<div style="height: 12px"></div>' + card(analyse.bloc_possession(r, N, 170), 20))
-                       if r.get("possession") else ""))
+                    + card(analyse.miroir(analyse.face_a_face(r), N[m.dom], N[m.ext], mid_w=170, taille=18), 20))
             with d:
                 st.html(kick("Les tirs") + '<div style="height: 12px"></div>' + card(analyse.bloc_tirs(r, N), 18)
                         + kick("Gardiens", mt=28) + '<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px">'

@@ -68,7 +68,6 @@ with _VERROU:
     from nav import Sortie
     from textes import charger_textes
     import components as ui
-    import club
     from components import e, fr
     from theme import CSS, PAPER, INK, RED, MUTED, LINE, SERIF, COND
     _dater_modules()
@@ -104,7 +103,7 @@ def _empreinte():
     fichiers = [C.FICHIER_BUTS, C.FICHIER_PASSES, C.FICHIER_FICHES, C.FICHIER_TEXTES]
     # le code qui lit les fichiers compte aussi : une nouvelle version recalcule tout
     ici = os.path.dirname(os.path.abspath(__file__))
-    fichiers += [os.path.join(ici, f) for f in ("data.py", "contexte.py", "controles.py", "analyse.py", "rapport_stats.py", "rapports.py", "edf.py", "club.py")]
+    fichiers += [os.path.join(ici, f) for f in ("data.py", "contexte.py", "controles.py", "analyse.py", "rapport_stats.py", "rapports.py", "edf.py")]
     return tuple(os.path.getmtime(f) if os.path.exists(f) else 0 for f in fichiers)
 
 
@@ -165,16 +164,7 @@ def _edf(cle):
 
 
 EDF = _edf((_empreinte(), edf.empreinte()))
-
-
-@st.cache_resource(show_spinner=False)
-def _clubs(cle):
-    """Rapports club (niveau Complet) : rapport/club/*.json + PDF, contrôlés avant publication."""
-    return club.lister(base)
-
-
-CLUB_RAPPORTS, ANOM_CLUB = _clubs((_empreinte(), club.empreinte()))
-ANOM_RAPPORTS = ANOM_RAPPORTS + _anom + ANOM_CLUB
+ANOM_RAPPORTS = ANOM_RAPPORTS + _anom
 # tous les joueurs du site : fiches + buteurs/passeurs + joueurs vus seulement dans un rapport de match
 JOUEURS = pd.concat([base.joueurs, pd.DataFrame(_sans_fiche)], ignore_index=True) if _sans_fiche else base.joueurs
 JREF = JOUEURS.drop_duplicates("id_joueur").set_index("id_joueur")
@@ -379,8 +369,7 @@ def page_match():
     m = mm.iloc[0]
     b = base.match(j, dom)
     rapport = RAPPORTS.get((j, dom))
-    rclub = CLUB_RAPPORTS.get((j, dom))
-    onglet = param_choix("onglet", ["resume", "timeline", "stats"] + (["rapport"] if rapport else []) + (["club"] if rclub else []), "resume")
+    onglet = param_choix("onglet", ["resume", "timeline", "stats"] + (["rapport"] if rapport else []), "resume")
 
     def buteurs(club, align):
         d = b[b.club_marque == club]
@@ -400,18 +389,7 @@ def page_match():
               f'{buteurs(m.dom, "right")}{buteurs(m.ext, "left")}</div>')
         o.flush()
     onglets(o, "match", {"j": j, "dom": dom}, [("resume", "Résumé"), ("timeline", "Timeline"), ("stats", "Stats")]
-            + ([("rapport", "Analyse")] if rapport else []) + ([("club", "Rapport club")] if rclub else []), onglet)
-    if onglet == "club":
-        for h in club.sections(rclub, NOMS):
-            o.add(h)
-        o.fin()
-        if rclub["pdf"]:
-            with st.container(key="club-m"):
-                with open(rclub["pdf"], "rb") as f:
-                    st.download_button("Télécharger le rapport club (PDF)", f.read(), file_name=os.path.basename(rclub["pdf"]),
-                                       mime="application/pdf", type="primary")
-        pieds(o)
-        return
+            + ([("rapport", "Analyse")] if rapport else []), onglet)
     if onglet == "resume":
         txt = TEXTES.get(f"match:J{j}:{dom}")
         n_d = b[(b.club_marque == m.dom) & b.id_buteur.notna()].id_buteur.nunique()
@@ -468,8 +446,6 @@ def page_match():
                 ui.tile(f"{analyse.conversion(r, 1)} %", f"tirs cadrés convertis {e(NOMS[m.ext])}", "red", 30),
                 ui.tile(f"{c['tirs'][0]}-{c['tirs'][1]}", "tirs", numsize=30)), pad="16px 16px 0"))
             o.add(ui.section(ui.kicker("Face-à-face") + '<div style="height: 10px"></div>' + analyse.miroir(analyse.face_a_face(r), NOMS[m.dom], NOMS[m.ext], mid_w=112)))
-            if r.get("possession"):
-                o.add(ui.section(ui.kicker("Temps avec le ballon") + '<div style="height: 10px"></div>' + analyse.bloc_possession(r, NOMS)))
             o.add(ui.section(ui.kicker("Les tirs") + '<div style="height: 12px"></div>' + analyse.bloc_tirs(r, NOMS)))
             o.add(ui.section(ui.kicker("Gardiens") + '<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px">'
                              + "".join(analyse.cartes_gardiens(r, NOMS)) + "</div>"))
@@ -873,7 +849,7 @@ if base.bloquant:
     DEFS = [(n, f if n == "controle" else page_maintenance, t, u) for n, f, t, u in DEFS]
 
 site_ordi.init(base=base, joueurs=JOUEURS, textes=TEXTES, noms=NOMS, jref=JREF, classement=CLASSEMENT, stats=STATS, derniere=DERNIERE,
-               journees=base.journees, rapports=RAPPORTS, analyses=ANALYSES, clubs_rapports=CLUB_RAPPORTS, bouton_pdf=bouton_pdf, section_analyses=section_analyses, orig=ORIG, lib_origine=lib_origine, param=param_int, choix=param_choix,
+               journees=base.journees, rapports=RAPPORTS, analyses=ANALYSES, bouton_pdf=bouton_pdf, section_analyses=section_analyses, orig=ORIG, lib_origine=lib_origine, param=param_int, choix=param_choix,
                afficher_rapport=afficher_rapport, bascule=bascule, edf=EDF, ctx=CTX)
 
 
