@@ -232,3 +232,25 @@ def controle_joueurs(b: pd.DataFrame) -> list[Anomalie]:
             if difflib.SequenceMatcher(None, a, c).ratio() > 0.85:
                 out.append(Anomalie(ALERTE, "joueurs", f"Noms très proches : '{a}' / '{c}' (même joueur ?)."))
     return out
+
+
+def controle_temps_jeu(tj) -> list[str]:
+    """Temps de jeu du JSON (secondes) : 1re MT + 2e MT = total, rien au-delà de 20:00 par MT,
+    pas plus d'un gardien, et 5 joueurs au maximum sur le terrain (power play compris)."""
+    if not tj or not tj.get("joueurs"):
+        return []
+    out, MT = [], 1200
+    for p in tj["joueurs"]:
+        m1, m2, t = (float(p.get(k) or 0) for k in ("mt1", "mt2", "total"))
+        if abs(m1 + m2 - t) > 1:
+            out.append(f"{p['nom']} : {m1:.0f} s + {m2:.0f} s ≠ total {t:.0f} s")
+        if m1 > MT + 1 or m2 > MT + 1 or min(m1, m2) < 0:
+            out.append(f"{p['nom']} : temps de mi-temps hors 0-20:00")
+    for k in ("mt1", "mt2"):
+        gk = sum(float(p.get(k) or 0) for p in tj["joueurs"] if p.get("gardien"))
+        ch = sum(float(p.get(k) or 0) for p in tj["joueurs"] if not p.get("gardien"))
+        if gk > MT + 1:
+            out.append(f"{k} : gardiens {gk:.0f} s, plus de 20:00")
+        if gk + ch > 5 * MT + 5:      # 5 joueurs sur le terrain au maximum (power play compris)
+            out.append(f"{k} : {gk + ch:.0f} s joués au total, plus de 5 x 20:00")
+    return out

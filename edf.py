@@ -181,8 +181,10 @@ def _rapport(m, base, out, A):
                 raise ValueError(f"équipes {d.get('domicile')}-{d.get('exterieur')} différentes du calendrier")
             if [int(x) for x in d.get("score", [])] != [m["sd"], m["se"]]:
                 raise ValueError(f"score {d.get('score')} différent du calendrier ({m['sd']}-{m['se']})")
+            for x in controle_temps_jeu(d.get("temps_jeu")):
+                A(controles.ALERTE, f"{m['rapport']}.json, temps de jeu : {x} (power play ou chrono gardien resté ouvert ?)")
         except Exception as err:
-            A(controles.ALERTE, f"{m['rapport']}.json : {err}. Cartes et pages de données non publiées.")
+            A(controles.BLOQUANT, f"{m['rapport']}.json : {err}. Cartes et pages de données non publiées.")
             d = None
     # France d'abord (en noir), l'adversaire ensuite (en rouge)
     if m["domicile"] != FRANCE:
@@ -593,6 +595,9 @@ def couloirs(d) -> str:
 
 
 # ------------------------------------------------------------------ temps de jeu
+controle_temps_jeu = controles.controle_temps_jeu
+
+
 def temps_jeu(d, mobile=False) -> tuple:
     """Sur téléphone, les mi-temps passent sous le nom pour laisser le nom entier."""
     tj = d["temps_jeu"]
@@ -625,7 +630,7 @@ def temps_jeu(d, mobile=False) -> tuple:
                        f'<div style="font-size: 11px; color: {MUTED}; margin-top: 3px">{e(moy.lstrip(" ·"))}</div></div>',
                        d.get("_liens", {}).get(analyse._sa(j["nom"])) if code(tj["equipe"]) == FRANCE else None))
     note = (f'<div style="font-size: 12px; color: {MUTED}; margin-top: 10px; line-height: 1.6">Temps de jeu {"de la " + e(nom_pays(code(tj["equipe"]))) if code(tj["equipe"]) == FRANCE else "de " + e(nom_pays(code(tj["equipe"])))}, '
-            f'relevé en direct pendant le match, chrono arrêté. Barre pleine : 1re mi-temps, barre claire : 2e mi-temps, sur 40 minutes.</div>')
+            f'{"relevé en direct pendant le match, chrono arrêté" if tj.get("source", "EDF") == "EDF" else "source " + e(tj["source"]) + ", " + e(tj.get("precision", ""))}. Barre pleine : 1re mi-temps, barre claire : 2e mi-temps, sur 40 minutes.</div>')
     return head, lignes, note
 
 
