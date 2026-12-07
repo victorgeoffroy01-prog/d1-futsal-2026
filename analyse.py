@@ -36,7 +36,9 @@ def _inverser(r):
 
 
 # Nom écrit dans un rapport -> id de la fiche, quand le nom du rapport ne ressemble pas à celui de la fiche.
-ALIAS_RAPPORTS = {("GOAL", "COELHO"): "pedro-oliveira-martins"}
+ALIAS_RAPPORTS = {("GOAL", "COELHO"): "pedro-oliveira-martins",
+                  ("LAVAL", "BAKKALI"): "bilal-bakkali",       # 2 BAKKALI à Laval : « BAKKALI » seul = Bilal (confirmé par Victor)
+                  ("NANTES", "RENATIHNO"): "renatinho"}        # faute de frappe dans le rapport J09
 
 
 def _id_joueur(nom, effectif):
