@@ -370,8 +370,8 @@ def _symbole(cx, cy, mk, plein, col, r=0.48) -> str:
     fill = col if plein else "#fff"
     sw = 0.16
     if mk == "ballon":
-        return (f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r * 1.25:.2f}" fill="#fff" stroke="{INK}" stroke-width="{sw}"/>'
-                f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r * 0.5:.2f}" fill="{INK}"/>')
+        return (f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r * 1.25:.2f}" fill="#fff" stroke="{col}" stroke-width="{sw}"/>'
+                f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r * 0.5:.2f}" fill="{col}"/>')
     if mk == "s":
         return f'<rect x="{cx - r:.2f}" y="{cy - r:.2f}" width="{2 * r:.2f}" height="{2 * r:.2f}" fill="{fill}" stroke="{col}" stroke-width="{sw}"/>'
     if mk == "^":
