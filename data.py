@@ -161,6 +161,18 @@ def lire_passes(path=C.FICHIER_PASSES) -> tuple[pd.DataFrame, pd.DataFrame]:
     return ref, ref.iloc[0:0]
 
 
+PETITS_MOTS = {"de", "du", "des", "la", "le", "les", "et", "d", "l", "à", "aux", "sur"}
+
+
+def casse_titre(texte: str) -> str:
+    """Majuscules -> casse de titre, petits mots en minuscules sauf en tête (SALLE DU PALAIS DES SPORTS -> Salle du Palais des Sports)."""
+    mots = re.split(r"(\s+|-|’|')", texte.lower())
+    out = []
+    for i, m in enumerate(mots):
+        out.append(m if (m in PETITS_MOTS and i > 0) or not m.strip() else m[:1].upper() + m[1:])
+    return "".join(out)
+
+
 def lire_fiches(path=C.FICHIER_FICHES) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Retourne (clubs, joueurs, compos) depuis le fichier fiches (1 onglet par club)."""
     xl = pd.ExcelFile(path)
@@ -179,6 +191,8 @@ def lire_fiches(path=C.FICHIER_FICHES) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
             if pd.notna(k) and k not in ("JOUEURS",):
                 v = brut.iloc[i, 1]
                 info[k.split(" (")[0]] = None if pd.isna(v) else str(v).strip()
+        if isinstance(info.get("salle"), str) and info["salle"].isupper():     # « GYMNASE LAMBERDIERE » -> « Gymnase Lamberdière »
+            info["salle"] = casse_titre(info["salle"])
         clubs.append(info)
         # Tableau joueurs : jusqu'à la première ligne totalement vide après l'en-tête
         fin = h_j + 1
@@ -242,7 +256,7 @@ class Base:
                 if lieu != "tous" and lieu != cote:
                     continue
                 res = "V" if bp > bc else ("N" if bp == bc else "D")
-                lignes.append(dict(club=club, journee=r.journee, BP=bp, BC=bc, res=res))
+                lignes.append(dict(club=club, adv=r.ext if cote == "dom" else r.dom, journee=r.journee, BP=bp, BC=bc, res=res))
         df = pd.DataFrame(lignes)
         out = []
         for club in self.clubs.club_court:
@@ -254,8 +268,20 @@ class Base:
         t = pd.DataFrame(out)
         t["Diff"] = t.BP - t.BC
         t["Pts"] = t.G * C.POINTS["V"] + t.N * C.POINTS["N"]
-        # Départage provisoire : points, diff, buts marqués [règlement FFF à confirmer]
-        t = t.sort_values(["Pts", "Diff", "BP", "club"], ascending=[False, False, False, True])
+        # Départage FFF (règlement général des championnats nationaux futsal, art. 6.3) :
+        # points puis différence de buts des confrontations directes (classement général) entre clubs à égalité, puis différence générale, buts marqués.
+        t["Pts_p"], t["Diff_p"] = 0, 0
+        for pts, g in t.groupby("Pts"):
+            if len(g) < 2 or not len(df) or lieu != "tous":       # tableaux domicile/extérieur : pas de confrontation directe complète
+                continue
+            ex = set(g.club)
+            dd = df[df.club.isin(ex) & df.adv.isin(ex)]
+            for club in ex:
+                d = dd[dd.club == club]
+                t.loc[t.club == club, "Pts_p"] = int((d.res == "V").sum()) * C.POINTS["V"] + int((d.res == "N").sum()) * C.POINTS["N"]
+                t.loc[t.club == club, "Diff_p"] = int(d.BP.sum() - d.BC.sum())
+        t = t.sort_values(["Pts", "Pts_p", "Diff_p", "Diff", "BP", "club"], ascending=[False, False, False, False, False, True])
+        t = t.drop(columns=["Pts_p", "Diff_p"])
         t.insert(0, "Rg", range(1, len(t) + 1))
         return t.reset_index(drop=True)
 

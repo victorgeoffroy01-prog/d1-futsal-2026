@@ -419,7 +419,7 @@ def page_match():
                    f'<span style="font-family: {SERIF}; font-size: 17px; line-height: 1.1">{r.score_dom_apres}-{r.score_ext_apres}</span></div>')
             ligne = (f'<div style="display: grid; grid-template-columns: minmax(0,1fr) 58px minmax(0,1fr); align-items: center; gap: 6px; padding: 8px 16px; border-bottom: 1px dashed {LINE}">'
                      f'{card if home else "<div></div>"}{mid}{"<div></div>" if home else card}</div>')
-            if r.id_buteur:
+            if isinstance(r.id_buteur, str) and r.id_buteur:
                 o.lien(ligne, "joueur", id=r.id_buteur)
             else:
                 o.add(ligne)
@@ -495,7 +495,7 @@ def page_classements():
         leg = lambda c, t: f'<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 4px; height: 14px; background: {c}"></span>{t}</span>'
         o.add(f'<div style="display: flex; flex-wrap: wrap; gap: 14px; padding: 12px 16px 4px; font-size: 12px; color: {MUTED}">'
               f'{leg(RED, f"Top {C.NB_PLAYOFFS} : play-offs")}{leg(INK, f"{C.NB_DESCENTE} derniers : descente en D2")}</div>'
-              f'<div style="padding: 4px 16px; font-size: 12px; color: {MUTED}">Départage : points, différence de buts, buts marqués.</div>')
+              f'<div style="padding: 4px 16px; font-size: 12px; color: {MUTED}">Départage : confrontations directes (points puis différence), puis différence générale, buts marqués.</div>')
     elif vue == "decisifs":
         d = contexte.classer_decisifs(STATS)
         o.add(f'<div style="padding: 10px 16px 0; font-size: 12px; color: {MUTED}">But décisif : le dernier but du vainqueur dans un match gagné d’un but, ou le dernier but d’un match nul. Points rapportés : 3 par but ou passe sur un but de la victoire, 1 sur un but du nul. '
@@ -530,7 +530,7 @@ def page_clubs():
         for r in clubs.iloc[k:k + 2].itertuples():
             paire.append((f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px; background: {PAPER}; border: 1.5px solid {INK}; border-radius: 12px">'
                           f'{ui.logo_or_badge(r.club, 48, 12)}<span style="font-weight: 700; text-align: center">{e(NOMS[r.club])}</span>'
-                          f'<span style="font-family: {COND}; font-size: 12px; color: {MUTED}">{r.Rg}e · {r.Pts} pts</span></div>', "club", {"id": r.club}))
+                          f'<span style="font-family: {COND}; font-size: 12px; color: {MUTED}">{r.Rg}{ui.ordinal(r.Rg)} · {r.Pts} pts</span></div>', "club", {"id": r.club}))
         o.rangee(paire, style="grid")
     pieds(o)
 
@@ -551,7 +551,7 @@ def page_club():
           f'{ui.logo_or_badge(club, 64, 14, False, lien=False)}<div><div style="font-family: {SERIF}; font-size: 30px; line-height: 1">{e(NOMS[club])}</div>'
           + (f'<div style="font-size: 13px; color: #D9D2C6; margin-top: 6px">{e(meta)}</div>' if meta else "") + "</div></div>"
           f'<div style="display: flex; gap: 8px; margin-top: 16px">'
-          f'<div style="flex: 1; border: 1.5px solid #fff; border-radius: 10px; padding: 10px"><div style="font-family: {SERIF}; font-size: 30px; line-height: 1">{cl["Rg"]}<sup style="font-size: 14px">e</sup></div><div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: #D9D2C6">CLASSEMENT</div></div>'
+          f'<div style="flex: 1; border: 1.5px solid #fff; border-radius: 10px; padding: 10px"><div style="font-family: {SERIF}; font-size: 30px; line-height: 1">{cl["Rg"]}<sup style="font-size: 14px">{ui.ordinal(cl["Rg"])}</sup></div><div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: #D9D2C6">CLASSEMENT</div></div>'
           f'<div style="flex: 1; border: 1.5px solid #fff; border-radius: 10px; padding: 10px"><div style="font-family: {SERIF}; font-size: 30px; line-height: 1">{cl["Pts"]}</div><div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: #D9D2C6">POINTS</div></div>'
           f'<div style="flex: 1; background: {RED}; border-radius: 10px; padding: 10px"><div style="font-family: {SERIF}; font-size: 30px; line-height: 1">{cl["BP"]}-{cl["BC"]}</div><div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em">BUTS POUR-CONTRE</div></div></div>'
           + (f'<div style="font-size: 12px; color: #D9D2C6; margin-top: 8px">Meilleure défense de D1</div>' if CLASSEMENT.BC.min() == cl["BC"] else "") + "</section>")
@@ -676,7 +676,7 @@ def page_joueur():
         mj = int(CLASSEMENT.set_index("club").J.get(club, 0))
         o.add(ui.section(f'<div style="display: flex; align-items: flex-end; gap: 14px"><div style="font-family: {SERIF}; font-size: 96px; line-height: 0.85; color: {RED}">{nb}</div>'
                          f'<div style="padding-bottom: 6px"><div style="font-family: {COND}; font-weight: 700; font-size: 16px; letter-spacing: 0.1em">BUT{"S" if nb > 1 else ""}</div>'
-                         f'<div style="font-size: 13px; color: {MUTED}">{"Meilleur buteur de D1" if rang == 1 and nb else (f"{rang}e buteur de D1" if nb else "Pas encore buteur")}</div></div></div>'
+                         f'<div style="font-size: 13px; color: {MUTED}">{ui.rang_buteur(rang, nb, int((STATS.Buts == nb).sum()) > 1)}</div></div></div>'
                          + ui.tiles(ui.tile(npas, "passes déc.", "dark"), ui.tile(nb + npas, "buts + passes"), ui.tile(int(s.Pct_buts_club) if s is not None else 0, "% buts du club")),
                          pad="16px 16px 0"))
         if nb:
@@ -727,11 +727,13 @@ def page_methodo():
               "Chaque but est saisi avec sa minute, son score, son buteur, son passeur et la phase de jeu qui l\u2019a amené.")
           + p("Avant chaque mise en ligne, des contrôles automatiques vérifient l\u2019enchaînement des scores, la cohérence buteur/passeur et le rattachement "
               "de chaque joueur à un seul club. Si un contrôle échoue, rien n\u2019est publié.")
-          + p("Classement : 3 points la victoire, 1 le nul. Départage par différence de buts puis buts marqués.")
+          + p("Classement : 3 points la victoire, 1 le nul. À égalité de points : confrontations directes (points puis différence de buts), puis différence de buts générale, puis buts marqués (règlement FFF).")
           + "".join(p(t) for t in blocs.DEFINITIONS)
           + p("Crédits : clubs, joueurs, FFF. Photos et logos avec l\u2019accord de leurs auteurs.") + "</div>"
           + ui.tiles(ui.tile(lig["nb_buts"], "buts saisis", "red"), ui.tile(lig["nb_matchs"], "matchs"), ui.tile(f'{lig["part_avec_passe"]} %', "avec passeur")), pad="16px 16px 0"))
+    o.add(ui.footer())
     o.fin()
+    bascule()
 
 
 def page_controle():

@@ -300,7 +300,7 @@ def records(b: pd.DataFrame, matchs: pd.DataFrame, dr: pd.DataFrame, noms: dict)
         d = d.assign(e=d.BP - d.BC).sort_values(["e", "BP", "journee"], ascending=[False, False, True])
         if len(d):
             x = d.iloc[0]
-            out.append(dict(cle=cle, valeur=f"{x.BP}-{x.BC}", libelle=lib, detail=f"{N(x.club)} face à {N(x.adv)} · J{x.journee}", lien=(x.journee, x.dom)))
+            out.append(dict(cle=cle, valeur=f"{x.BP}-{x.BC}", libelle=lib, detail=f"{N(x.club)} bat {N(x.adv)} · J{x.journee}", lien=(x.journee, x.dom)))
     # match le plus prolifique
     x = matchs.sort_values(["nb_buts", "journee"], ascending=[False, True]).iloc[0]
     out.append(dict(cle="prolifique", valeur=str(x.nb_buts), libelle="Buts dans un match",

@@ -154,13 +154,13 @@ def courbe_rangs(points, nb_clubs: int, w=420, h=170, playoffs=4, descente=2, de
     ys = lambda r: ph + (r - 1) * (h - ph - pb) / max(nb_clubs - 1, 1)
     zone = (f'<rect x="{pg}" y="{ph - 6}" width="{w - pg - pd_}" height="{ys(playoffs) - ph + 6 + 6}" fill="{RED}" opacity="0.08"/>'
             f'<rect x="{pg}" y="{ys(nb_clubs - descente + 1) - 6}" width="{w - pg - pd_}" height="{h - pb - ys(nb_clubs - descente + 1) + 12}" fill="{INK}" opacity="0.07"/>')
-    grille = "".join(f'<text x="{pg - 8}" y="{ys(r) + 4}" text-anchor="end" font-family="Archivo Narrow, Arial" font-size="11" fill="{MUTED}">{r}e</text>'
+    grille = "".join(f'<text x="{pg - 8}" y="{ys(r) + 4}" text-anchor="end" font-family="Archivo Narrow, Arial" font-size="11" fill="{MUTED}">{r}{"er" if r == 1 else "e"}</text>'
                      for r in (1, playoffs, nb_clubs))
     axe = "".join(f'<text x="{xs(i)}" y="{h - 6}" text-anchor="middle" font-family="Archivo Narrow, Arial" font-size="11" fill="{MUTED}">J{p[0]}</text>'
                   for i, p in enumerate(points))
     ligne = " ".join(f"{xs(i):.1f},{ys(p[1]):.1f}" for i, p in enumerate(points))
     fin = points[-1][1]
-    lab = f'<text x="{xs(len(points) - 1) - 9:.1f}" y="{ys(fin) + (16 if fin < 3 else -9):.1f}" text-anchor="end" font-family="DM Serif Display, Georgia" font-size="15" fill="{RED}">{fin}e</text>'
+    lab = f'<text x="{xs(len(points) - 1) - 9:.1f}" y="{ys(fin) + (16 if fin < 3 else -9):.1f}" text-anchor="end" font-family="DM Serif Display, Georgia" font-size="15" fill="{RED}">{fin}{"er" if fin == 1 else "e"}</text>'
     svg = (f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}" xmlns="http://www.w3.org/2000/svg">'
            f'{zone}{grille}{axe}<polyline points="{ligne}" fill="none" stroke="{INK}" stroke-width="2.2" stroke-linejoin="round"/>{lab}</svg>')
     pts = ""
@@ -169,7 +169,7 @@ def courbe_rangs(points, nb_clubs: int, w=420, h=170, playoffs=4, descente=2, de
         dernier = i == len(points) - 1
         rond = (f'<div style="width: {12 if dernier else 10}px; height: {12 if dernier else 10}px; border-radius: 50%; background: {RED if dernier else INK}; '
                 f'border: 2px solid {PAPER}; box-sizing: content-box"></div>')
-        bulle = (f'<b>J{j} · {r}e</b>' + (f' · {p[2]} pts' if len(p) > 2 else "")
+        bulle = (f'<b>J{j} · {r}{"er" if r == 1 else "e"}</b>' + (f' · {p[2]} pts' if len(p) > 2 else "")
                  + (f'<br>{e(details[j])}' if j in details else ""))
         pts += _point(100 * xs(i) / w, 100 * ys(r) / h, rond, bulle, "haut" if r > 3 else "bas")
     return (SURVOL_CSS + f'<div class="d1-graph">{ui.svg_img(svg, alt="Évolution au classement journée par journée")}{pts}</div>'
