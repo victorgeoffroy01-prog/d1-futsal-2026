@@ -34,6 +34,26 @@ def show(h: str):
     st.html(h)
 
 
+def ordinal(n) -> str:
+    """Suffixe d'ordinal : 1er, 2e, 3e..."""
+    return "er" if str(n).strip() == "1" else "e"
+
+
+def rang_buteur(rang: int, nb: int, ex_aequo: bool) -> str:
+    """« Meilleur buteur de D1 », « Co-meilleur buteur de D1 », « 3e buteur de D1 (ex æquo) »."""
+    if not nb:
+        return "Pas encore buteur"
+    if rang == 1:
+        return "Co-meilleur buteur de D1" if ex_aequo else "Meilleur buteur de D1"
+    return f"{rang}{ordinal(rang)} buteur de D1" + (" (ex æquo)" if ex_aequo else "")
+
+
+def site_court(url) -> str:
+    """https://www.exemple.fr/page/?x=1 -> exemple.fr/page (lisible dans une fiche)."""
+    u = re.sub(r"^https?://(www\.)?", "", str(url).strip())
+    return u.split("?")[0].rstrip("/")
+
+
 def de(nom) -> str:
     """« de » ou « d’ » devant un nom (but d’Axel KIRTYS, but de Bilal FAHMI)."""
     return "d’" if str(nom)[:1].upper() in "AEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜ" else "de "

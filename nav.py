@@ -70,6 +70,9 @@ class Sortie:
             self.buf = []
 
     def _bloc(self, inner, cible, params, width="stretch"):
+        # paramètre vide (None, NaN, "") : pas de lien plutôt qu'une page « introuvable » (ex. but contre son camp sans buteur)
+        if cible is not None and any(v is None or v != v or str(v).strip() in ("", "nan", "None") for v in (params or {}).values()):
+            cible = None
         if cible is None:
             with st.container(key=self._cle("st"), width=width):
                 st.html(inner)

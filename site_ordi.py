@@ -246,7 +246,7 @@ def classement_table(t, lieu="tous", compact=False):
     if lieu == "tous":
         leg = lambda c, tx: f'<span style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap"><span style="width: 4px; height: 14px; background: {c}"></span>{tx}</span>'
         o.add(f'<div style="display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 0; font-size: 12px; color: {MUTED}">{leg(RED, f"Top {C.NB_PLAYOFFS} : play-offs")}'
-              f'{leg(INK, f"{C.NB_DESCENTE} derniers : descente en D2")}<span style="white-space: nowrap">Départage : points, différence, buts marqués</span></div>')
+              f'{leg(INK, f"{C.NB_DESCENTE} derniers : descente en D2")}<span style="white-space: nowrap">Départage : confrontations directes, puis différence, buts marqués</span></div>')
     o.fin()
 
 
@@ -464,7 +464,7 @@ def page_match():
             if r.periode == 2 and not mt:
                 o.add(f'<div style="padding: 6px 10px; background: {INK}; color: #fff; font-family: {COND}; font-weight: 700; font-size: 11px; letter-spacing: 0.12em">MI-TEMPS · {m.mt_d}-{m.mt_e}</div>')
                 mt = True
-            if r.id_buteur:
+            if isinstance(r.id_buteur, str) and r.id_buteur:
                 o.lien(l, "joueur", id=r.id_buteur)
             else:
                 o.add(l)
@@ -758,7 +758,7 @@ def page_clubs():
         o.rangee([(f'<div style="height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 10px; '
                    f'background: {PAPER}; border: 1.5px solid {INK}; border-radius: 12px">{ui.logo_or_badge(r.club, 64, 15)}'
                    f'<span style="font-family: {SERIF}; font-size: 24px; text-align: center">{e(N[r.club])}</span>'
-                   f'<span style="font-family: {COND}; font-size: 13px; color: {MUTED}">{r.Rg}e · {r.Pts} pts · {r.BP}-{r.BC}</span>'
+                   f'<span style="font-family: {COND}; font-size: 13px; color: {MUTED}">{r.Rg}{ui.ordinal(r.Rg)} · {r.Pts} pts · {r.BP}-{r.BC}</span>'
                    f'<span style="display: inline-flex; gap: 3px">{"".join(ui.form_chip(x, 20) for x in r.forme)}</span></div>', "club", {"id": r.club})
                   for r in lst[k:k + 4]], style="dgrid")
     o.fin()
@@ -811,14 +811,15 @@ def page_club():
     s = base.stats_club(club)
     cl = s["classement"]
     info = base.clubs.set_index("club_court").loc[club]
-    meta = " · ".join(x for x in [info.get("salle"), f"Coach {info.get('coach')}" if isinstance(info.get("coach"), str) else None, info.get("site_web")] if isinstance(x, str) and x)
+    meta = " · ".join(x for x in [info.get("salle"), f"Coach {info.get('coach')}" if isinstance(info.get("coach"), str) else None, ui.site_court(info.get("site_web")) if isinstance(info.get("site_web"), str) else None] if isinstance(x, str) and x)
+    rang_html = f'{cl["Rg"]}<sup style="font-size: 16px">{ui.ordinal(cl["Rg"])}</sup>'
     tuile = lambda v, l, rouge=False: (f'<div style="{"background: " + RED if rouge else "border: 1.5px solid #fff"}; border-radius: 10px; padding: 12px 18px; text-align: center">'
                                        f'<div style="font-family: {SERIF}; font-size: 40px; line-height: 1">{v}</div><div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.1em; color: #E9E2D5">{l}</div></div>')
     st.html(f'<div style="height: 18px"></div><div style="margin-bottom: 6px">{ui.bande_club(club, 8)}</div><section style="background: {INK}; color: #fff; border-radius: 14px; padding: 26px 32px; display: flex; align-items: center; gap: 24px">'
             f'{ui.logo_or_badge(club, 96, 18, False, lien=False)}<div style="flex: 1"><div style="font-family: {COND}; font-weight: 700; font-size: 12px; letter-spacing: 0.14em; color: #F2B8C0">CLUB</div>'
             f'<div style="font-family: {SERIF}; font-size: 48px; line-height: 1; margin-top: 6px">{e(N[club])}</div>'
             + (f'<div style="color: #D9D2C6; margin-top: 8px">{e(meta)}</div>' if meta else "")
-            + f'</div><div style="display: flex; gap: 10px">{tuile(str(cl["Rg"]) + "<sup style=\"font-size: 16px\">e</sup>", "RANG")}{tuile(cl["Pts"], "POINTS")}'
+            + f'</div><div style="display: flex; gap: 10px">{tuile(rang_html, "RANG")}{tuile(cl["Pts"], "POINTS")}'
             f'{tuile(cl["BP"], "MARQUÉS")}{tuile(cl["BC"], "ENCAISSÉS", True)}</div></section><div style="height: 26px"></div>')
     g, d = st.columns([1.5, 1], gap="large")
     lig = base.stats_ligue(); nb_club = max(sum(s["origines"].values()), 1)
@@ -907,7 +908,7 @@ def page_joueur():
                f'{e(N.get(club, club))}<span style="margin-left: auto; font-family: {COND}; font-size: 12px; letter-spacing: 0.08em; color: {RED}">FICHE CLUB</span></div>', "club", id=club)
         o.add(f'<div style="display: flex; align-items: flex-end; gap: 16px; margin-top: 20px"><div style="font-family: {SERIF}; font-size: 110px; line-height: 0.85; color: {RED}">{nb}</div>'
               f'<div style="padding-bottom: 8px"><div style="font-family: {COND}; font-weight: 700; font-size: 18px; letter-spacing: 0.1em">BUT{"S" if nb > 1 else ""}</div>'
-              f'<div style="font-size: 14px; color: {MUTED}">{"Meilleur buteur de D1" if rang == 1 and nb else (f"{rang}e buteur de D1" if nb else "Pas encore buteur")}</div></div></div>'
+              f'<div style="font-size: 14px; color: {MUTED}">{ui.rang_buteur(rang, nb, int((S.Buts == nb).sum()) > 1)}</div></div></div>'
               + ui.tiles(ui.tile(npas, "passes déc.", "dark"), ui.tile(nb + npas, "buts + passes"), ui.tile(int(s.Pct_buts_club) if s is not None else 0, "% buts du club"), mt=16))
         if nb:
             o.add('<div style="height: 24px"></div>' + blocs.buts_qui_comptent(s, int(bj.ouverture.sum()), int((bj.periode == 1).sum()), int((bj.periode == 2).sum()),
@@ -968,7 +969,7 @@ def page_methodo():
             + p("Avant chaque mise en ligne, des contrôles automatiques vérifient l’enchaînement des scores, la cohérence buteur/passeur et le rattachement "
                 "de chaque joueur à un seul club. Si un contrôle échoue, rien n’est publié.")
             + p("Le match diffusé de chaque journée fait l’objet d’un rapport d’analyse détaillé (tirs, duels, pertes, gardiens), à retrouver dans l’onglet Analyse de la fiche du match, avec le PDF complet en téléchargement.")
-            + p(f"Classement : 3 points la victoire, 1 le nul. Départage par différence de buts puis buts marqués. Les {C.NB_PLAYOFFS} premiers sont qualifiés "
+            + p(f"Classement : 3 points la victoire, 1 le nul. À égalité de points : confrontations directes (points puis différence de buts), puis différence de buts générale, puis buts marqués (règlement FFF). Les {C.NB_PLAYOFFS} premiers sont qualifiés "
                 f"pour les play-offs, les {C.NB_DESCENTE} derniers descendent en D2.")
             + "".join(p(t) for t in blocs.DEFINITIONS)
             + p("Crédits : clubs, joueurs, FFF. Photos et logos avec l’accord de leurs auteurs.")
