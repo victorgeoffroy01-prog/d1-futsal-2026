@@ -32,7 +32,7 @@ def nom_rapport(n) -> str:
 
 def _inverser(r):
     return {"equipes": r["equipes"][::-1], "collectif": {k: v[::-1] for k, v in r["collectif"].items()},
-            "joueurs": r["joueurs"][::-1], "gardiens": r["gardiens"][::-1]}
+            "joueurs": r["joueurs"][::-1], "gardiens": r["gardiens"][::-1], "csc": tuple(r.get("csc") or (0, 0))[::-1]}
 
 
 # Nom écrit dans un rapport -> id de la fiche, quand le nom du rapport ne ressemble pas à celui de la fiche.
