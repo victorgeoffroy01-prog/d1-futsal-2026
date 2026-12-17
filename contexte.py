@@ -186,7 +186,11 @@ def deroules(b: pd.DataFrame, matchs: pd.DataFrame) -> pd.DataFrame:
             devant += duree if ecart > 0 else 0; egal += duree if ecart == 0 else 0; derriere += duree if ecart < 0 else 0
             premier = buts[0].club_marque if buts else None
             res = "V" if f > a else ("N" if f == a else "D")
+            # résultat officiel (match perdu par pénalité) : sert aux séries et aux bulles de la courbe ; le reste analyse le terrain
+            pen = getattr(m, "pen", "") or ""
+            fo, ao = ((m.od, m.oe) if club == m.dom else (m.oe, m.od)) if pen else (f, a)
             rows.append(dict(journee=m.journee, dom=m.dom, club=club, adv=adv, BP=f, BC=a, res=res, pts=_pts(f, a),
+                             pen=pen, BP_off=fo, BC_off=ao, res_off="V" if fo > ao else ("N" if fo == ao else "D"),
                              premier=("pour" if premier == club else ("contre" if premier else None)),
                              a_mene=a_mene, a_ete_mene=a_ete_mene, mene_max=mene_max,
                              mt=("devant" if mt_f > mt_a else ("egal" if mt_f == mt_a else "derriere")),
@@ -251,7 +255,8 @@ def rangs(base) -> dict:
 def matchs_du_club(dr: pd.DataFrame, club: str, noms: dict) -> dict:
     """Résultat du club à chaque journée, pour la bulle de la courbe : {journee: "V 4-2 contre LAVAL (dom.)"}."""
     d = dr[dr.club == club]
-    return {r.journee: f"{r.res} {r.BP}-{r.BC} contre {noms.get(r.adv, r.adv)} ({'dom.' if r.club == r.dom else 'ext.'})" for r in d.itertuples()}
+    return {r.journee: f"{r.res_off} {r.BP_off}-{r.BC_off} contre {noms.get(r.adv, r.adv)} ({'dom.' if r.club == r.dom else 'ext.'})"
+                       + (" · pénalité" if r.pen else "") for r in d.itertuples()}
 
 
 # ================================================================== records et séries de la D1
@@ -362,7 +367,7 @@ def records(b: pd.DataFrame, matchs: pd.DataFrame, dr: pd.DataFrame, noms: dict)
 def series(dr: pd.DataFrame, noms: dict) -> list[dict]:
     """Séries en cours des équipes (après la dernière journée) : victoires, invincibilité, sans victoire."""
     out = []
-    par_club = {c: g.sort_values("journee").res.tolist() for c, g in dr.groupby("club")}
+    par_club = {c: g.sort_values("journee").res_off.tolist() for c, g in dr.groupby("club")}      # résultats officiels
     for cle, lib, ok in [("victoires", "victoires de suite", lambda r: r == "V"),
                          ("invaincu", "matchs sans défaite", lambda r: r != "D"),
                          ("sans_victoire", "matchs sans victoire", lambda r: r != "V")]:

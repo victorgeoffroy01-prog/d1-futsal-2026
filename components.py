@@ -34,6 +34,18 @@ def show(h: str):
     st.html(h)
 
 
+def score_officiel(m) -> tuple:
+    """(buts dom, buts ext) affichés : score officiel si le match a été perdu par pénalité, sinon score du terrain."""
+    return (m.od, m.oe) if getattr(m, "pen", "") else (m.bd, m.be)
+
+
+def mention_penalite(m, noms) -> str:
+    """« MATCH PERDU PAR PÉNALITÉ (ACASA) · SUR LE TERRAIN 5-0 », ou "" si match normal."""
+    if not getattr(m, "pen", ""):
+        return ""
+    return f"MATCH PERDU PAR PÉNALITÉ ({e(noms.get(m.pen, m.pen)).upper()}) · SUR LE TERRAIN {m.bd}-{m.be}"
+
+
 def ordinal(n) -> str:
     """Suffixe d'ordinal : 1er, 2e, 3e..."""
     return "er" if str(n).strip() == "1" else "e"
@@ -427,7 +439,9 @@ BADGE_ANALYSE = (f'<span title="Match analysé : rapport disponible" style="disp
 
 
 def match_row(m, noms, analyse=False):
-    wd, we = m.bd > m.be, m.be > m.bd
+    pen = getattr(m, "pen", "")
+    bd, be = (m.od, m.oe) if pen else (m.bd, m.be)       # score officiel (match perdu par pénalité)
+    wd, we = bd > be, be > bd
 
     def side(club, s, win):
         return (f'<div style="display: flex; align-items: center; gap: 10px">{logo_or_badge(club, 26, 9)}'
@@ -435,8 +449,8 @@ def match_row(m, noms, analyse=False):
                 f'<span style="font-family: {SERIF}; font-size: 20px; line-height: 1; color: {INK if win or not (wd or we) else MUTED}">{s}</span></div>')
     return (f'<div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; '
             f'border-bottom: 1px solid {LINE}; background: {PAPER}"><div style="width: 58px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; font-family: {COND}; font-weight: 700; '
-            f'font-size: 11px; color: {MUTED}">FIN<span style="font-weight: 500">MT {m.mt_d}-{m.mt_e}</span>{BADGE_ANALYSE if analyse else ""}</div><div style="flex: 1; display: flex; flex-direction: column; gap: 8px">'
-            f'{side(m.dom, m.bd, wd)}{side(m.ext, m.be, we)}</div>{icon("chev", 18, MUTED)}</div>')
+            f'font-size: 11px; color: {MUTED}">FIN<span style="font-weight: 500">{"PÉNALITÉ" if pen else f"MT {m.mt_d}-{m.mt_e}"}</span>{BADGE_ANALYSE if analyse else ""}</div><div style="flex: 1; display: flex; flex-direction: column; gap: 8px">'
+            f'{side(m.dom, bd, wd)}{side(m.ext, be, we)}</div>{icon("chev", 18, MUTED)}</div>')
 
 
 def rank_row(rang, titre, sous, valeur, highlight=False, pad="10px 16px", sous_html=None):

@@ -251,6 +251,7 @@ def page_une():
     o = Sortie()
     j = param_int("j", DERNIERE)
     m = base.matchs[base.matchs.journee == j]
+    m = m.assign(bd=m.od, be=m.oe)        # La Une : score officiel (match perdu par pénalité)
     b = base.buts[base.buts.journee == j]
     entete(o, "D1 Futsal", f"Saison {C.SAISON}")
     o.rangee([(ui.pill_item(f"J{x}", x == j), "une", {"j": x}, "content") for x in base.journees], style="pills")
@@ -267,7 +268,7 @@ def page_une():
             f'<div style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px">'
             f'<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px">{ui.logo_or_badge(top.dom, 44, 12, False)}<span style="font-weight: 600; font-size: 13px">{ui.lien_club(top.dom, e(NOMS[top.dom]))}</span></div>'
             f'<div style="text-align: center"><div style="font-family: {SERIF}; font-size: 54px; line-height: 1">{top.bd}-{top.be}</div>'
-            f'<div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: #D9D2C6; margin-top: 4px">MI-TEMPS {top.mt_d}-{top.mt_e}</div></div>'
+            f'<div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: #D9D2C6; margin-top: 4px">{"PÉNALITÉ" if top.pen else f"MI-TEMPS {top.mt_d}-{top.mt_e}"}</div></div>'
             f'<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px">{ui.logo_or_badge(top.ext, 44, 12, False)}<span style="font-weight: 600; font-size: 13px">{ui.lien_club(top.ext, e(NOMS[top.ext]))}</span></div></div>'
             + (f'<div style="font-family: {SERIF}; font-size: 21px; line-height: 1.15; margin-top: 14px">{e(titre)}</div>' if titre else "")
             + (f'<div style="font-size: 13px; color: #D9D2C6; margin-top: 6px">{e(chapo)}</div>' if chapo else "")
@@ -381,10 +382,17 @@ def page_match():
     equipe = lambda club, dark: (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 18px">'
                                  f'{ui.logo_or_badge(club, 52, 13, dark)}<span style="font-weight: 600; text-align: center">{ui.lien_club(club, e(NOMS[club]))}</span>'
                                  f'<div style="width: 56px">{ui.bande_club(cols=cm[club], h=5)}</div></div>')
-    score = (f'<div style="text-align: center; padding-top: 18px"><div style="font-family: {SERIF}; font-size: 60px; line-height: 1">{m.bd}<span style="color: {MUTED}">-</span>{m.be}</div>'
-             f'<div style="font-family: {COND}; font-weight: 600; font-size: 12px; color: {MUTED}; letter-spacing: 0.08em; margin-top: 4px">MI-TEMPS {m.mt_d}-{m.mt_e}</div></div>')
+    od, oe = ui.score_officiel(m)
+    sous = (f'<div style="font-family: {COND}; font-weight: 700; font-size: 12px; color: {RED}; letter-spacing: 0.08em; margin-top: 4px">PÉNALITÉ</div>'
+            f'<div style="font-family: {COND}; font-weight: 600; font-size: 11px; color: {MUTED}; letter-spacing: 0.06em; margin-top: 2px">SUR LE TERRAIN {m.bd}-{m.be}</div>') if m.pen else \
+           f'<div style="font-family: {COND}; font-weight: 600; font-size: 12px; color: {MUTED}; letter-spacing: 0.08em; margin-top: 4px">MI-TEMPS {m.mt_d}-{m.mt_e}</div>'
+    score = (f'<div style="text-align: center; padding-top: 18px"><div style="font-family: {SERIF}; font-size: 60px; line-height: 1">{od}<span style="color: {MUTED}">-</span>{oe}</div>'
+             + sous + '</div>')
     with st.container(key="scorebox"):
         o.rangee([(equipe(m.dom, True), "club", {"id": m.dom}, 100), (score, None, None, "stretch"), (equipe(m.ext, False), "club", {"id": m.ext}, 100)], style="cards")
+        if m.pen:
+            o.add(f'<div style="padding: 10px 16px 0; font-size: 12px; color: {MUTED}; text-align: center">Match perdu par pénalité par {e(NOMS[m.pen])} (décision FFF). '
+                  f'Buteurs et stats ci-dessous : ceux du terrain ({m.bd}-{m.be}), non comptés dans les classements des joueurs.</div>')
         o.add(f'<div style="display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; padding: 12px 16px 14px; font-size: 12px; color: {MUTED}">'
               f'{buteurs(m.dom, "right")}{buteurs(m.ext, "left")}</div>')
         o.flush()
@@ -591,7 +599,8 @@ def page_club():
         o.add(ui.section(ui.kicker("Matchs"), pad="16px 16px 4px"))
         for r in s["matchs"].itertuples():
             home = r.dom == club
-            f_, a_ = (r.bd, r.be) if home else (r.be, r.bd)
+            od, oe = ui.score_officiel(r)
+            f_, a_ = (od, oe) if home else (oe, od)
             opp = r.ext if home else r.dom
             res = "V" if f_ > a_ else ("N" if f_ == a_ else "D")
             o.lien(f'<div style="display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid {LINE}">'
@@ -617,7 +626,7 @@ def _section_d1(o: Sortie, i, club, mj):
     for j, dom, k, jr in lignes:
         m = base.matchs[(base.matchs.journee == j) & (base.matchs.dom == dom)].iloc[0]
         adv = m.ext if k == 0 else m.dom
-        score = f"{m.bd}-{m.be}"
+        score = "{}-{}".format(*ui.score_officiel(m))
         o.lien(f'<div style="padding: 0 {"16px" if not ORDI else "0"}">' + analyse.carte_joueur_match(j, "DOM" if k == 0 else "EXT", NOMS[adv], score, jr) + "</div>",
                "match", j=j, dom=dom, onglet="rapport", eq=k)
 
@@ -658,8 +667,8 @@ def page_joueur():
     club = j.club_court
     onglet = param_choix("onglet", ["resume", "buts", "passes"], "resume")
     s = STATS.set_index("id_joueur").loc[i] if i in set(STATS.id_joueur) else None
-    bj = base.buts[base.buts.id_buteur == i].sort_values(["journee", "minute"])
-    pj = base.buts[base.buts.id_passeur == i].sort_values(["journee", "minute"])
+    bj = base.buts_off[base.buts_off.id_buteur == i].sort_values(["journee", "minute"])
+    pj = base.buts_off[base.buts_off.id_passeur == i].sort_values(["journee", "minute"])
     num = f"N° {int(j.numero)}" if pd.notna(j.get("numero")) else None
     poste = j.get("poste") if isinstance(j.get("poste"), str) else None
     sur = " · ".join(x for x in [num, poste] if x)
@@ -681,7 +690,7 @@ def page_joueur():
                          pad="16px 16px 0"))
         if nb:
             o.add(ui.section(blocs.buts_qui_comptent(s, int(bj.ouverture.sum()), int((bj.periode == 1).sum()), int((bj.periode == 2).sum()), 28,
-                                                     contexte.liste_decisifs(base.buts, i), NOMS)))
+                                                     contexte.liste_decisifs(base.buts_off, i), NOMS)))
             o.add(ui.section(ui.kicker("Quand il marque") + f'<div style="margin-top: 10px">{blocs.frise_buts(bj, NOMS, ORIG)}</div>'))
             og = bj.origine_but.value_counts()
             o.add(ui.section(ui.kicker("Comment il marque") + '<div style="margin-top: 12px">'
@@ -689,11 +698,11 @@ def page_joueur():
         elif s is not None and s.PD_dec:     # passeur sans but : ses passes décisives sur des buts décisifs
             o.add(ui.section(ui.kicker("Passes sur des buts décisifs")
                              + f'<div style="font-size: 13px; margin-top: 8px"><b>{int(s.Pts_rapportes)} points rapportés</b> par ses passes</div>'
-                             + blocs.detail_decisifs(contexte.liste_decisifs(base.buts, i), NOMS)))
+                             + blocs.detail_decisifs(contexte.liste_decisifs(base.buts_off, i), NOMS)))
         if npas:
             c = pj.groupby("buteur").size().sort_values(ascending=False)
             o.add(ui.section(ui.kicker("Ses passes pour") + '<div style="margin-top: 12px">' + ui.hbars([(k, int(v), INK) for k, v in c.items()], int(c.max()), label_w=170) + "</div>"))
-        duo = contexte.duo_joueur(base.buts, i)
+        duo = contexte.duo_joueur(base.buts_off, i)
         if duo:
             o.add(ui.section(blocs.duo_favori(duo), pad="0 16px"))
         section_analyses(o, i, club, mj)
