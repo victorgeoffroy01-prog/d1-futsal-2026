@@ -580,7 +580,7 @@ def _sous_base(base, j1, j2, lieu, groupe):
         b = b[b.club_marque == b.club_ext]
     if groupe != "Toutes":
         b = b[b.groupe_origine == groupe]
-    return data.Base(buts=b, matchs=m, joueurs=base.joueurs, clubs=base.clubs, compos=base.compos)
+    return data.Base(buts=b, matchs=m, joueurs=base.joueurs, clubs=base.clubs, compos=base.compos, penalites=base.penalites)
 
 
 def page_annuaire():
