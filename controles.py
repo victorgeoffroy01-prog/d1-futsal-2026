@@ -28,8 +28,8 @@ class Anomalie:
 
 
 def _ou(r) -> str:
-    """Localisation lisible d'une ligne : 'BUT D1 l.28 · J1 TOULON-GARGES 28''."""
-    return (f"{r['_onglet']} l.{r['_ligne_excel']} · J{r['journee']} "
+    """Localisation lisible d'une ligne : 'BUT D1 l.28, J1 TOULON-GARGES 28''."""
+    return (f"{r['_onglet']} l.{r['_ligne_excel']}, J{r['journee']} "
             f"{r['equipe_domicile']}-{r['equipe_exterieure']} {r['minute']}'")
 
 

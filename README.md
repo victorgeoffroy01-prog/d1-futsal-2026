@@ -1,4 +1,4 @@
-# D1 Futsal · site et appli
+# D1 Futsal : site et appli
 
 ## Structure
 - `config.py` : chemins, liste des origines, noms et abréviations des clubs.

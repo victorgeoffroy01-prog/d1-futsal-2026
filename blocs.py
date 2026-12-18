@@ -31,7 +31,7 @@ def detail_decisifs(liste, noms) -> str:
         lignes += (f'<div style="display: grid; grid-template-columns: 34px 44px minmax(0,1fr); gap: 8px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid {LINE}; font-size: 13px">'
                    f'<span style="font-family: {COND}; font-weight: 700">J{r.journee}</span>'
                    f'<span style="font-family: {SERIF}; font-size: 17px; color: {RED}">{r.minute}’</span>'
-                   f'<span><b>{qui}</b> contre {e(noms.get(adv, adv))} · {r.score_dom_apres}-{r.score_ext_apres} '
+                   f'<span><b>{qui}</b> contre {e(noms.get(adv, adv))}, {r.score_dom_apres}-{r.score_ext_apres} '
                    f'<span style="color: {MUTED}">({e(noms.get(r.club_dom, r.club_dom))}-{e(noms.get(r.club_ext, r.club_ext))}, {nature})</span></span></div>')
     return f'<div style="margin-top: 14px; border-top: 1px solid {LINE}">{lignes}</div>'
 
@@ -46,14 +46,14 @@ def buts_qui_comptent(s, nb_ouverture: int, mt1: int, mt2: int, numsize=30, list
              f'{seg(s.Mene, RED, "#fff")}{seg(s.Egal, SOFT, INK)}{seg(s.Devant, INK, "#fff")}</div>'
              f'<div style="display: flex; justify-content: space-between; font-family: {COND}; font-size: 11px; letter-spacing: 0.06em; color: {MUTED}; margin-top: 4px">'
              f'<span>ÉQUIPE MENÉE {round(100 * s.Mene / total)} %</span><span>ÉGALITÉ {round(100 * s.Egal / total)} %</span><span>ÉQUIPE DEVANT {round(100 * s.Devant / total)} %</span></div>')
-    details = " · ".join([f"1re / 2e MT : {mt1}/{mt2}", f"minute moyenne : {fr(s.Minute_moy)}’",
+    details = ", ".join([f"1re / 2e MT : {mt1}/{mt2}", f"minute moyenne : {fr(s.Minute_moy)}’",
                           _pl(int(s.Doubles), "match à 2 buts ou plus", "matchs à 2 buts ou plus")]
                          + ([_pl(int(s.Triples), "triplé")] if s.Triples else []))
     return (ui.kicker("Buts qui comptent", mt=4)
             + ui.tiles(t(int(s.Decisifs), "buts décisifs", "red"), t(int(s.Pts_rapportes), "points rapportés", "dark"), t(int(s.Egalisateurs), "égalisateurs"))
             + (f'<div style="font-size: 12px; color: {MUTED}; margin-top: 8px">Buts décisifs : {int(s.Dec_V)} de la victoire, {int(s.Dec_N)} du nul'
-               + (f' · {_pl(int(s.PD_dec), "passe décisive", "passes décisives")} sur un but décisif' if s.PD_dec else "")
-               + f' · points rapportés : {int(s.Pts_buts)} par ses buts, {int(s.Pts_passes)} par ses passes</div>')
+               + (f', {_pl(int(s.PD_dec), "passe décisive", "passes décisives")} sur un but décisif' if s.PD_dec else "")
+               + f', points rapportés : {int(s.Pts_buts)} par ses buts, {int(s.Pts_passes)} par ses passes</div>')
             + detail_decisifs(liste, noms or {})
             + ui.tiles(t(nb_ouverture, "ouvrent le score"), t(int(s.Avantage), "donnent l’avantage"), t(int(s.Fin_match), "buts 36’-40’"), mt=8)
             + f'<div style="margin-top: 16px; font-family: {COND}; font-weight: 700; font-size: 12px; letter-spacing: 0.08em">SES BUTS SELON LE SCORE</div>' + barre
@@ -68,11 +68,11 @@ def duo_favori(d) -> str:
     if not d:
         return ""
     k, nom, n, recu, donne = d
-    sens = " · ".join(x for x in [f"{_pl(recu, 'passe')} de lui" if recu else "", f"{_pl(donne, 'passe')} pour lui" if donne else ""] if x)
+    sens = ", ".join(x for x in [f"{_pl(recu, 'passe')} de lui" if recu else "", f"{_pl(donne, 'passe')} pour lui" if donne else ""] if x)
     return (ui.kicker("Duo favori", mt=22) + f'<div style="display: flex; align-items: center; gap: 12px; margin-top: 10px">'
             f'<div style="font-family: {SERIF}; font-size: 40px; line-height: 1; color: {RED}">{n}</div>'
             f'<div><div style="font-weight: 700">{ui.lien_joueur(k, e(nom))}</div><div style="font-size: 12px; color: {MUTED}">'
-            f'but{"s" if n > 1 else ""} ensemble · {e(sens)}</div></div></div>')
+            f'but{"s" if n > 1 else ""} ensemble, {e(sens)}</div></div></div>')
 
 
 def cumul_analyses(lignes) -> str:
@@ -169,7 +169,7 @@ def courbe_rangs(points, nb_clubs: int, w=420, h=170, playoffs=4, descente=2, de
         dernier = i == len(points) - 1
         rond = (f'<div style="width: {12 if dernier else 10}px; height: {12 if dernier else 10}px; border-radius: 50%; background: {RED if dernier else INK}; '
                 f'border: 2px solid {PAPER}; box-sizing: content-box"></div>')
-        bulle = (f'<b>J{j} · {r}{"er" if r == 1 else "e"}</b>' + (f' · {p[2]} pts' if len(p) > 2 else "")
+        bulle = (f'<b>J{j}, {r}{"er" if r == 1 else "e"}</b>' + (f', {p[2]} pts' if len(p) > 2 else "")
                  + (f'<br>{e(details[j])}' if j in details else ""))
         pts += _point(100 * xs(i) / w, 100 * ys(r) / h, rond, bulle, "haut" if r > 3 else "bas")
     return (SURVOL_CSS + f'<div class="d1-graph">{ui.svg_img(svg, alt="Évolution au classement journée par journée")}{pts}</div>'
@@ -230,7 +230,7 @@ def fil_du_match(buts, dom, ext, noms, orig=None, W=720, H=210, cols=None) -> st
                 + (f'background: {PAPER}; color: {trait}; border: 2px dashed {trait}' if csc else f'background: {fond}; color: {texte}; border: 2px solid {bord}')
                 + f'">{r.minute}’</div>')
         tige = f'<div style="position: absolute; left: 50%; width: 1px; background: {trait}; opacity: .5; {"top: 100%" if haut else "bottom: 100%"}; height: {abs(y - axe) - 13:.0f}px"></div>'
-        bulle = (f'<b>{r.minute}’ · {e(noms[r.club_marque])} {r.score_dom_apres}-{r.score_ext_apres}</b><br>'
+        bulle = (f'<b>{r.minute}’, {e(noms[r.club_marque])} {r.score_dom_apres}-{r.score_ext_apres}</b><br>'
                  + ("But contre son camp" if csc else f'{e(r.buteur or "")}' + (f'<br>Passe : {e(r.passeur)}' if r.passeur and r.passeur == r.passeur else ""))
                  + (f'<br><span style="color: #D9D2C6">{e(orig.get(r.origine_but, r.origine_but))}</span>' if r.origine_but and r.origine_but == r.origine_but else ""))
         pts += _point(100 * x / W, 100 * y / H, f'<div style="position: relative">{tige}{rond}</div>', bulle, "haut" if haut else "bas")
@@ -246,7 +246,7 @@ def _bilan(b, ppm=True):
     if not b["n"]:
         return "aucun match"
     txt = f'{b["V"]}V {b["N"]}N {b["D"]}D'
-    return txt + (f' · {fr(b["ppm"], 2)} pt/m' if ppm else "")
+    return txt + (f', {fr(b["ppm"], 2)} pt/m' if ppm else "")
 
 
 def _ligne(lib, club_html, d1_html, aide="", fort=False, mobile=False):
@@ -279,8 +279,8 @@ def contexte_club(c: dict, duo, mobile=False) -> str:
     pp, pc = c["premier_pour"], c["premier_contre"]
     h = (f'<div style="font-family: {COND}; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; margin-bottom: 8px">TEMPS PASSÉ SELON LE SCORE</div>'
          + temps_score(c["temps"], c["d1_temps"]) + '<div style="height: 10px"></div>')
-    h += L("Marque en premier", f'{_pl(pp["n"], "match")} · {_bilan(pp)}', f'{fr(c["d1_premier_pour"]["ppm"], 2)} pt/m')
-    h += L("Encaisse en premier", f'{_pl(pc["n"], "match")} · {_bilan(pc)}', f'{fr(c["d1_premier_contre"]["ppm"], 2)} pt/m')
+    h += L("Marque en premier", f'{_pl(pp["n"], "match")}, {_bilan(pp)}', f'{fr(c["d1_premier_pour"]["ppm"], 2)} pt/m')
+    h += L("Encaisse en premier", f'{_pl(pc["n"], "match")}, {_bilan(pc)}', f'{fr(c["d1_premier_contre"]["ppm"], 2)} pt/m')
     m, am = c["mene"], c["a_mene"]
     h += L("Remontadas", f'{_pl(c["remontadas"], "victoire")} après avoir été mené', f'{fr(c["d1_remontadas"])} par club',
            aide=f'Mené dans {_pl(m["n"], "match")} : {_pl(m["pts"], "point")} pris', fort=c["remontadas"] > c["d1_remontadas"])
@@ -289,8 +289,8 @@ def contexte_club(c: dict, duo, mobile=False) -> str:
     mtc, mtd = c["mi_temps"], c["d1_mi_temps"]
     for k, lib in (("devant", "Devant à la pause"), ("egal", "Égalité à la pause"), ("derriere", "Mené à la pause")):
         if mtc[k]["n"]:
-            h += L(lib, f'{_pl(mtc[k]["n"], "match")} · {_bilan(mtc[k], False)}', f'{fr(mtd[k]["ppm"], 2)} pt/m')
-    h += L("Buts 36’-40’", f'{_pl(c["fin_pour"], "marqué")} · {_pl(c["fin_contre"], "encaissé")}', f'{fr(c["d1_fin"])} marqués par club')
+            h += L(lib, f'{_pl(mtc[k]["n"], "match")}, {_bilan(mtc[k], False)}', f'{fr(mtd[k]["ppm"], 2)} pt/m')
+    h += L("Buts 36’-40’", f'{_pl(c["fin_pour"], "marqué")}, {_pl(c["fin_contre"], "encaissé")}', f'{fr(c["d1_fin"])} marqués par club')
     if c["encaisses"]:
         h += L("Réaction en 2 min", f'{c["reactions"]} fois sur {_pl(c["encaisses"], "but")} encaissés ({c["pct_reaction"]} %)', f'{c["d1_pct_reaction"]} %',
                aide="But marqué dans les 2 minutes après un but encaissé", fort=(c["pct_reaction"] or 0) > (c["d1_pct_reaction"] or 0))
@@ -334,7 +334,7 @@ def series_ligne(series, pad="0") -> str:
         return ""
     lib = {"victoires": "victoires de suite", "invaincu": "sans défaite", "sans_victoire": "sans victoire"}
     items = "".join(f'<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: {SERIF}; font-size: 20px; line-height: 1; color: {RED}; min-width: 18px">{e(r["valeur"])}</span>'
-                    f'<span style="font-size: 13px"><b>{e(lib[r["cle"]])}</b> · {e(r["detail"])}</span></div>' for r in series)
+                    f'<span style="font-size: 13px"><b>{e(lib[r["cle"]])}</b>, {e(r["detail"])}</span></div>' for r in series)
     return (f'<div style="padding: {pad}"><div style="background: {PAPER}; border: 1.5px solid {INK}; border-radius: 10px; padding: 10px 12px">'
             f'<div style="font-family: {COND}; font-weight: 700; font-size: 11px; letter-spacing: 0.1em; color: {MUTED}; margin-bottom: 6px">SÉRIES EN COURS</div>'
             f'<div style="display: flex; flex-direction: column; gap: 6px">{items}</div></div></div>')
@@ -367,7 +367,7 @@ def bulles_tranches(b, orig, club=None, noms=None) -> list:
             org = g.origine_but.value_counts().head(2)
             txt = f"<b>{k}’ : {len(g)} buts</b> ({round(100 * len(g) / total)} % du total)"
             if len(org):
-                txt += "<br>" + " · ".join(f"{e(orig.get(o, o))} : {n}" for o, n in org.items())
+                txt += "<br>" + ", ".join(f"{e(orig.get(o, o))} : {n}" for o, n in org.items())
         else:
             mq, enc = g[g.club_marque == club], g[g.club_encaisse == club]
             txt = f"<b>{k}’</b> : {len(mq)} marqué{'s' if len(mq) > 1 else ''}, {len(enc)} encaissé{'s' if len(enc) > 1 else ''}"
@@ -385,7 +385,7 @@ def forme_survol(forme: str, details: dict, s=20) -> str:
     for i, (x, j) in enumerate(zip(forme, js)):
         cote = " g" if i == 0 else (" d" if i == len(forme) - 1 else "")
         out.append(f'<span class="d1-ligne" tabindex="0" style="display: inline-flex">{ui.form_chip(x, s)}'
-                   f'<span class="d1-bulle bas{cote}"><b>J{j}</b> · {e(details[j])}</span></span>')
+                   f'<span class="d1-bulle bas{cote}"><b>J{j}</b>, {e(details[j])}</span></span>')
     return SURVOL_CSS + "".join(out)
 
 
@@ -417,7 +417,7 @@ def frise_buts(bj, noms, orig, W=358) -> str:
         rond = (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 1px; padding-top: 12px">'
                 f'<div style="width: 14px; height: 14px; border-radius: 50%; background: {RED}; border: 2px solid {PAPER}"></div>'
                 f'<div style="font-family: Archivo Narrow, Arial, sans-serif; font-weight: 700; font-size: 10px; line-height: 1">{r.minute}’</div></div>')
-        bulle = (f'<b>J{r.journee} · {r.minute}’ contre {e(noms.get(adv, adv))}</b><br>'
+        bulle = (f'<b>J{r.journee}, {r.minute}’ contre {e(noms.get(adv, adv))}</b><br>'
                  f'{e(noms.get(r.club_dom, r.club_dom))} {r.score_dom_apres}-{r.score_ext_apres} {e(noms.get(r.club_ext, r.club_ext))}'
                  + (f'<br>Passe : {e(r.passeur)}' if isinstance(r.passeur, str) and r.passeur else "")
                  + (f'<br><span style="color: #D9D2C6">{e(orig.get(r.origine_but, r.origine_but))}</span>' if isinstance(r.origine_but, str) else ""))

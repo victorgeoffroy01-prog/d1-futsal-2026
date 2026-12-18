@@ -40,10 +40,10 @@ def score_officiel(m) -> tuple:
 
 
 def mention_penalite(m, noms) -> str:
-    """« MATCH PERDU PAR PÉNALITÉ (ACASA) · SUR LE TERRAIN 5-0 », ou "" si match normal."""
+    """« MATCH PERDU PAR PÉNALITÉ (ACASA), SUR LE TERRAIN 5-0 », ou "" si match normal."""
     if not getattr(m, "pen", ""):
         return ""
-    return f"MATCH PERDU PAR PÉNALITÉ ({e(noms.get(m.pen, m.pen)).upper()}) · SUR LE TERRAIN {m.bd}-{m.be}"
+    return f"MATCH PERDU PAR PÉNALITÉ ({e(noms.get(m.pen, m.pen)).upper()}), SUR LE TERRAIN {m.bd}-{m.be}"
 
 
 def ordinal(n) -> str:
