@@ -209,7 +209,7 @@ def lire_fiches(path=C.FICHIER_FICHES) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
         if len(ct):
             bloc = brut.iloc[ct[0] + 2: ct[0] + 7, :2]
             for _, r in bloc.iterrows():
-                compos.append({"club_court": s.strip(), "poste_terrain": r[0],
+                compos.append({"club_court": s.strip(), "poste_terrain": "Meneur" if str(r[0]).strip() == "Fixo" else r[0],
                                "id_joueur": None if pd.isna(r[1]) else str(r[1]).strip()})
     j = pd.concat(joueurs, ignore_index=True)
     j = j.drop(columns=[c for c in j.columns if "(info)" in str(c)])
@@ -218,6 +218,8 @@ def lire_fiches(path=C.FICHIER_FICHES) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
         if c in j:
             j[c] = nettoie(j[c])
     j["nom_base"] = j["nom_base"].str.upper()
+    if "poste" in j:            # « Meneur » partout (ancien nom du poste : Fixo)
+        j["poste"] = j["poste"].replace({"Fixo": "Meneur", "fixo": "Meneur"})
     if "nationalite" in j:      # orthographe des nationalités (joueurs de D1 masculine : « Français », pas « Française »)
         j["nationalite"] = j["nationalite"].replace(C.NATIONALITES)
     j["id_auto"] = j["id_joueur"].isna()

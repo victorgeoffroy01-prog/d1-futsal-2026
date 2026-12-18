@@ -732,14 +732,15 @@ def page_methodo():
     p = lambda t: f'<p style="font-size: 14px; line-height: 1.55">{t}</p>'
     entete(o, "Méthodologie", retour=("une", {}))
     o.add(ui.section(ui.kicker("Les données") + '<div style="margin-top: 10px">'
-          + p("Toutes les données sont collectées à la main par Victor Geoffroy à partir des matchs de D1 Futsal. Elles ne sont pas officielles. "
+          + p("Données parties des feuilles de match officielles de la FFF, puis vérifiées et complétées à la vidéo par Victor Geoffroy. Ce site n’est pas un site officiel. "
               "Chaque but est saisi avec sa minute, son score, son buteur, son passeur et la phase de jeu qui l\u2019a amené.")
           + p("Avant chaque mise en ligne, des contrôles automatiques vérifient l\u2019enchaînement des scores, la cohérence buteur/passeur et le rattachement "
               "de chaque joueur à un seul club. Si un contrôle échoue, rien n\u2019est publié.")
+          + p("Les passes décisives sont toutes relevées. Quand un but est noté sans passe, c’est qu’il n’y a pas eu de passe décisive : action individuelle, ballon repoussé, but contre son camp.")
           + p("Classement : 3 points la victoire, 1 le nul. À égalité de points : confrontations directes (points puis différence de buts), puis différence de buts générale, puis buts marqués (règlement FFF).")
           + "".join(p(t) for t in blocs.DEFINITIONS)
           + p("Crédits : clubs, joueurs, FFF. Photos et logos avec l\u2019accord de leurs auteurs.") + "</div>"
-          + ui.tiles(ui.tile(lig["nb_buts"], "buts saisis", "red"), ui.tile(lig["nb_matchs"], "matchs"), ui.tile(f'{lig["part_avec_passe"]} %', "avec passeur")), pad="16px 16px 0"))
+          + ui.tiles(ui.tile(lig["nb_buts"], "buts saisis", "red"), ui.tile(lig["nb_matchs"], "matchs"), ui.tile(f'{lig["part_avec_passe"]} %', "marqués sur passe décisive")), pad="16px 16px 0"))
     o.add(ui.footer())
     o.fin()
     bascule()

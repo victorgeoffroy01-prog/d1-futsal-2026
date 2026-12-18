@@ -353,14 +353,18 @@ def tiles(*t, mt=12):
     return f'<div style="display: flex; gap: 8px; margin-top: {mt}px">{"".join(t)}</div>'
 
 
+# victoire, nul, défaite : mêmes couleurs que les dossiers et les bilans
+VERT, ORANGE, ROUGE_D = "#2E8B57", "#E07B00", "#D23F3F"
+
+
 def form_chip(r, s=20):
     base = (f"display: inline-flex; width: {s}px; height: {s}px; align-items: center; justify-content: center; "
             f"font-family: {COND}; font-weight: 700; font-size: 11px; border-radius: 3px; box-sizing: border-box")
     if r == "V":
-        return f'<span title="Victoire" style="{base}; background: {INK}; color: #fff">V</span>'
+        return f'<span title="Victoire" style="{base}; background: {VERT}; color: #fff">V</span>'
     if r == "D":
-        return f'<span title="Défaite" style="{base}; background: {RED}; color: #fff">D</span>'
-    return f'<span title="Nul" style="{base}; background: {PAPER}; border: 1.5px solid {INK}; color: {INK}">N</span>'
+        return f'<span title="Défaite" style="{base}; background: {ROUGE_D}; color: #fff">D</span>'
+    return f'<span title="Nul" style="{base}; background: {ORANGE}; color: #fff">N</span>'
 
 
 def empty(msg):
@@ -430,7 +434,7 @@ def nav_item(k, lab, on):
 
 def footer():
     return (f'<div style="padding: 28px 16px 8px; font-size: 11px; color: {MUTED}; line-height: 1.5">'
-            f'Données collectées par Victor Geoffroy, non officielles. Crédits : clubs, joueurs, FFF.</div>')
+            f'Base partie des feuilles de match officielles FFF, vérifiée à la vidéo par Victor Geoffroy. Site non officiel. Crédits : clubs, joueurs, FFF.</div>')
 
 
 # ------------------------------------------------------------- lignes de listes

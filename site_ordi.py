@@ -94,7 +94,7 @@ def entete_site(active):
     o.add(f'<div style="background: {INK}; color: #E9E2D5; font-family: {COND}; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; '
           f'margin: 0 -40px; padding: 8px 40px; display: flex; justify-content: space-between">'
           f'<span>Saison {C.SAISON} · Après la journée {X["derniere"]} · {lig["nb_buts"]} buts</span>'
-          f'<span>Données collectées par V. Geoffroy · non officielles · crédits clubs, joueurs, FFF</span></div>')
+          f'<span>Base : feuilles de match FFF, vérifiée à la vidéo par V. Geoffroy · site non officiel</span></div>')
     o.add(f'<div style="padding-top: 22px"><div style="font-family: {SERIF}; font-size: 60px; line-height: 0.95">D1 Futsal</div>'
           f'<div style="font-family: {COND}; font-weight: 700; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: {RED}; margin-top: 8px">'
           f'Le championnat en données</div></div>')
@@ -130,7 +130,7 @@ def onglets_d(page, params, liste, actif):
 def pied():
     o = Sortie()
     o.add(f'<div style="margin-top: 48px; padding: 18px 0; border-top: 2px solid {INK}; display: flex; justify-content: space-between; '
-          f'font-size: 12px; color: {MUTED}"><span>Données collectées à la main par Victor Geoffroy à partir des matchs de D1 Futsal. Non officielles.</span>'
+          f'font-size: 12px; color: {MUTED}"><span>Base partie des feuilles de match officielles FFF, vérifiée à la vidéo par Victor Geoffroy. Site non officiel.</span>'
           f'<span>Crédits : clubs, joueurs, FFF.</span></div>')
     o.fin()
     X["bascule"]()
@@ -326,7 +326,7 @@ def page_une():
     c1, c2, c3 = st.columns(3, gap="large")
     lig = base.stats_ligue()
     with c1:
-        st.html(kick("Meilleurs buteurs") + sous_titre(f"{lig['part_avec_passe']} % des buts ont un passeur."))
+        st.html(kick("Meilleurs buteurs") + sous_titre(f"{lig['part_avec_passe']} % des buts viennent d’une passe décisive, les autres n’en ont pas."))
         top_liste(S[S.Buts > 0], "Buts", 6)
         lien_d("TOUS LES BUTEURS", "joueurs", vue="tableau", tri="Buts", sens="desc")
     with c2:
@@ -778,10 +778,10 @@ def pitch(club, mobile=False):
     jref = X["jref"]
     # position du centre de chaque rond (en % du terrain) ; les blocs sont ensuite tenus à l'intérieur des lignes
     if mobile:
-        pos = {"GB": (11, 46), "Fixo": (38, 46), "Ailier G": (63, 21), "Ailier D": (63, 70), "Pivot": (88, 46)}
+        pos = {"GB": (11, 46), "Meneur": (38, 46), "Ailier G": (63, 21), "Ailier D": (63, 70), "Pivot": (88, 46)}
         D, L, taille, haut = 52, 84, 12, 300      # diamètre du rond, largeur du nom, taille du texte, hauteur du terrain
     else:
-        pos = {"GB": (10, 46), "Fixo": (35, 46), "Ailier G": (60, 22), "Ailier D": (60, 70), "Pivot": (87, 46)}
+        pos = {"GB": (10, 46), "Meneur": (35, 46), "Ailier G": (60, 22), "Ailier D": (60, 70), "Pivot": (87, 46)}
         D, L, taille, haut = 64, 104, 14, 330
     h = (f'<div style="position: relative; width: 100%; height: {haut}px; background: {INK}; border-radius: 12px; overflow: hidden">'
          f'<div style="position: absolute; inset: 12px; border: 1.5px solid #5A5A5A"></div><div style="position: absolute; left: 50%; top: 12px; bottom: 12px; width: 1.5px; background: #5A5A5A"></div>')
@@ -970,17 +970,18 @@ def page_methodo():
     p = lambda t: f'<p style="font-size: 16px; line-height: 1.6; max-width: 760px">{t}</p>'
     st.html('<div style="height: 26px"></div>' + kick("Méthodologie et sources")
             + f'<h1 style="font-family: {SERIF}; font-weight: 400; font-size: 44px; margin: 14px 0">Comment sont faites ces données</h1>'
-            + p("Toutes les données sont collectées à la main par Victor Geoffroy à partir des matchs de D1 Futsal. Elles ne sont pas officielles. "
+            + p("Données parties des feuilles de match officielles de la FFF, puis vérifiées et complétées à la vidéo par Victor Geoffroy. Ce site n’est pas un site officiel. "
                 "Chaque but est saisi avec sa minute, son score, son buteur, son passeur et la phase de jeu qui l’a amené.")
             + p("Avant chaque mise en ligne, des contrôles automatiques vérifient l’enchaînement des scores, la cohérence buteur/passeur et le rattachement "
                 "de chaque joueur à un seul club. Si un contrôle échoue, rien n’est publié.")
+            + p("Les passes décisives sont toutes relevées. Quand un but est noté sans passe, c’est qu’il n’y a pas eu de passe décisive : action individuelle, ballon repoussé, but contre son camp.")
             + p("Le match diffusé de chaque journée fait l’objet d’un rapport d’analyse détaillé (tirs, duels, pertes, gardiens), à retrouver dans l’onglet Analyse de la fiche du match, avec le PDF complet en téléchargement.")
             + p(f"Classement : 3 points la victoire, 1 le nul. À égalité de points : confrontations directes (points puis différence de buts), puis différence de buts générale, puis buts marqués (règlement FFF). Les {C.NB_PLAYOFFS} premiers sont qualifiés "
                 f"pour les play-offs, les {C.NB_DESCENTE} derniers descendent en D2.")
             + "".join(p(t) for t in blocs.DEFINITIONS)
             + p("Crédits : clubs, joueurs, FFF. Photos et logos avec l’accord de leurs auteurs.")
             + '<div style="max-width: 760px">' + ui.tiles(ui.tile(lig["nb_buts"], "buts saisis", "red", 40), ui.tile(lig["nb_matchs"], "matchs", numsize=40),
-                                                          ui.tile(f'{lig["part_avec_passe"]} %', "avec passeur", numsize=40), ui.tile(len(X["rapports"]), "matchs analysés", "dark", 40)) + "</div>")
+                                                          ui.tile(f'{lig["part_avec_passe"]} %', "marqués sur passe décisive", numsize=40), ui.tile(len(X["rapports"]), "matchs analysés", "dark", 40)) + "</div>")
     pied()
 
 
