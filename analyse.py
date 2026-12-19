@@ -185,7 +185,7 @@ def barre_tirs(r, k, nom, couleur):
     seg = lambda v, bg, fg: (f'<div style="width: {100*v/tot:.1f}%; background: {bg}; color: {fg}; display: flex; align-items: center; justify-content: center; '
                              f'font-family: {COND}; font-weight: 700; font-size: 12px">{v if v else ""}</div>')
     return (f'<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 13px">'
-            f'<span style="font-weight: 700">{e(nom)}</span><span style="color: {MUTED}">{c["tirs"][k]} tirs · {c["buts"][k]} but{"s" if c["buts"][k] > 1 else ""}</span></div>'
+            f'<span style="font-weight: 700">{e(nom)}</span><span style="color: {MUTED}">{c["tirs"][k]} tirs, {c["buts"][k]} but{"s" if c["buts"][k] > 1 else ""}</span></div>'
             f'<div style="display: flex; height: 26px; border-radius: 4px; overflow: hidden">{seg(cad, couleur, "#fff")}{seg(hc, "#B9B0A1", INK)}{seg(con, SOFT, INK)}</div></div>')
 
 
@@ -205,7 +205,7 @@ def carte_gardien(g, club_nom, couleur):
     rel = ""
     if g.get("rel_faciles") is not None:
         ok, ko = g.get("rel_diff_ok") or 0, g.get("rel_diff_ko") or 0
-        rel = (f'<div style="font-size: 12px; margin-top: 8px"><b>Relances</b> : {g["rel_faciles"]} facile{"s" if (g["rel_faciles"] or 0) > 1 else ""} · difficiles : {ok} réussie{"s" if ok > 1 else ""}, '
+        rel = (f'<div style="font-size: 12px; margin-top: 8px"><b>Relances</b> : {g["rel_faciles"]} facile{"s" if (g["rel_faciles"] or 0) > 1 else ""}, difficiles : {ok} réussie{"s" if ok > 1 else ""}, '
                f'{ko} loupée{"s" if ko > 1 else ""}</div>')
     hc = []
     for cle, lib in [("hc_buts", "but"), ("hc_tirs", "tir"), ("hc_inter", "interception"), ("hc_pertes", "perte"), ("hc_passes_loupees", "passe loupée")]:
@@ -219,7 +219,7 @@ def carte_gardien(g, club_nom, couleur):
             f'<div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: {MUTED}; text-transform: uppercase">{e(club_nom)}</div></div>'
             f'<div style="font-family: {SERIF}; font-size: 32px; line-height: 1">{pct} %</div></div>'
             f'<div style="height: 6px; background: {SOFT}; border-radius: 3px; margin-top: 8px"><div style="height: 6px; width: {pct}%; background: {couleur}; border-radius: 3px"></div></div>'
-            f'<div style="font-size: 12px; margin-top: 8px">{g.get("arrets") or 0} arrêt{"s" if (g.get("arrets") or 0) > 1 else ""} sur {g.get("tirs_subis") or 0} tir{"s" if (g.get("tirs_subis") or 0) > 1 else ""} cadré{"s" if (g.get("tirs_subis") or 0) > 1 else ""} · '
+            f'<div style="font-size: 12px; margin-top: 8px">{g.get("arrets") or 0} arrêt{"s" if (g.get("arrets") or 0) > 1 else ""} sur {g.get("tirs_subis") or 0} tir{"s" if (g.get("tirs_subis") or 0) > 1 else ""} cadré{"s" if (g.get("tirs_subis") or 0) > 1 else ""}, '
             f'{bs} but{"s" if bs > 1 else ""} encaissé{"s" if bs > 1 else ""}</div>{rel}{hors}</div>')
 
 
@@ -271,13 +271,13 @@ LEGENDE = ("Chiffres tirés du rapport d’analyse du match. Tirs = cadrés + ho
 
 
 def carte_joueur_match(journee, lieu, adversaire, score, jr, entete=None):
-    """Fiche d'un joueur sur un match analysé (page joueur). entete : texte du bandeau (sinon « J5 · DOM »)."""
+    """Fiche d'un joueur sur un match analysé (page joueur). entete : texte du bandeau (sinon « J5, DOM »)."""
     g, t = duels(jr)
     case = lambda v, l, rouge=False: (f'<div style="background: {PAPER}; padding: 12px"><div style="font-family: {SERIF}; font-size: 28px; line-height: 1; color: {RED if rouge else INK}">{v}</div>'
                                       f'<div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: {MUTED}; text-transform: uppercase">{l}</div></div>')
     return (f'<div style="background: {PAPER}; border: 1.5px solid {INK}; border-radius: 12px; overflow: hidden; margin-top: 12px">'
             f'<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: {INK}; color: #fff">'
-            f'<span style="font-family: {COND}; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; color: #D9D2C6">{e(entete) if entete else f"J{journee} · {lieu}"}</span>'
+            f'<span style="font-family: {COND}; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; color: #D9D2C6">{e(entete) if entete else f"J{journee}, {lieu}"}</span>'
             f'<span style="flex: 1; font-weight: 600">vs {e(adversaire)}</span><span style="font-family: {SERIF}; font-size: 22px">{score}</span></div>'
             f'<div style="display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1px; background: {LINE}">'
             f'{case(jr["buts"], "buts", True)}{case(jr["tirs"], "tirs")}{case(jr["cadres"], "cadrés")}'

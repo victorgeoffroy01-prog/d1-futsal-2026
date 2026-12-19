@@ -251,9 +251,9 @@ def tuiles_enchainements(d_list, eq_fr=FRANCE, adv=None) -> str:
     pr, pr_m = somme(pressing, eq_fr, ["gains_hauts", "suivis"])
     pe, pe_m = somme(pertes_dangereuses, eq_fr, ["pertes", "dangereuses", "dans_son_camp"])
     t = [_tuile(pr["suivis"], "Pressing qui finit en tir", f"sur {pr['gains_hauts']} ballons gagnés dans le camp adverse"
-                + (f" · {', '.join(pr_m)}" if len(d_list) == 1 and pr_m else ""), coul=ui.BLEU_FR),
+                + (f", {', '.join(pr_m)}" if len(d_list) == 1 and pr_m else ""), coul=ui.BLEU_FR),
          _tuile(pe["dangereuses"], "Pertes punies d'un tir", f"sur {pe['pertes']} ballons perdus, dont {pe['dans_son_camp']} dans son camp"
-                + (f" · {', '.join(pe_m)}" if len(d_list) == 1 and pe_m else ""), coul=RED)]
+                + (f", {', '.join(pe_m)}" if len(d_list) == 1 and pe_m else ""), coul=RED)]
     if adv:
         pa, _ = somme(pressing, "ADV", ["gains_hauts", "suivis"])
         pea, _ = somme(pertes_dangereuses, "ADV", ["pertes", "dangereuses", "dans_son_camp"])
@@ -276,7 +276,7 @@ def duos_html(liste, n=6) -> str:
         diff = p - c
         lignes += (f'<div style="display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid {LINE}">'
                    f'<span style="flex: 1; font-weight: 600; min-width: 0">{e(a)} <span style="color: {MUTED}">+</span> {e(b)}</span>'
-                   f'<span style="font-family: {COND}; font-size: 13px; color: {MUTED}; white-space: nowrap">{p} pour · {c} contre</span>'
+                   f'<span style="font-family: {COND}; font-size: 13px; color: {MUTED}; white-space: nowrap">{p} pour, {c} contre</span>'
                    f'<span style="font-family: {SERIF}; font-size: 22px; width: 44px; text-align: right; color: {ui.BLEU_FR if diff > 0 else (RED if diff < 0 else INK)}">'
                    f'{diff:+d}</span></div>')
     return lignes + (f'<div style="font-size: 12px; color: {MUTED}; margin-top: 8px; line-height: 1.5">Joueurs de champ présents ensemble sur le terrain '

@@ -118,7 +118,7 @@ def editeur(base, classement_a) -> None:
 
     for r in lignes.itertuples():
         with st.container(border=True):
-            st.markdown(f"**{r.type}** · {r.match}")
+            st.markdown(f"**{r.type}**, {r.match}")
             st.text_area("Texte", key=cle_txt(r.cible), height=90 if r.type.startswith("Essentiel") else 68, label_visibility="collapsed")
             txt = st.session_state[cle_txt(r.cible)]
             pb = verifier(txt, faits.get(r.cible, ""))

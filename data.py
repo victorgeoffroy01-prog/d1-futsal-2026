@@ -209,7 +209,7 @@ def lire_fiches(path=C.FICHIER_FICHES) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
         if len(ct):
             bloc = brut.iloc[ct[0] + 2: ct[0] + 7, :2]
             for _, r in bloc.iterrows():
-                compos.append({"club_court": s.strip(), "poste_terrain": r[0],
+                compos.append({"club_court": s.strip(), "poste_terrain": "Meneur" if str(r[0]).strip() == "Fixo" else r[0],
                                "id_joueur": None if pd.isna(r[1]) else str(r[1]).strip()})
     j = pd.concat(joueurs, ignore_index=True)
     j = j.drop(columns=[c for c in j.columns if "(info)" in str(c)])
@@ -218,6 +218,8 @@ def lire_fiches(path=C.FICHIER_FICHES) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
         if c in j:
             j[c] = nettoie(j[c])
     j["nom_base"] = j["nom_base"].str.upper()
+    if "poste" in j:            # « Meneur » partout (ancien nom du poste : Fixo)
+        j["poste"] = j["poste"].replace({"Fixo": "Meneur", "fixo": "Meneur"})
     if "nationalite" in j:      # orthographe des nationalités (joueurs de D1 masculine : « Français », pas « Française »)
         j["nationalite"] = j["nationalite"].replace(C.NATIONALITES)
     j["id_auto"] = j["id_joueur"].isna()
@@ -236,6 +238,18 @@ class Base:
     clubs: pd.DataFrame            # référentiel clubs
     compos: pd.DataFrame
     anomalies: list = field(default_factory=list)
+    penalites: list = field(default_factory=list)     # matchs perdus par pénalité (onglet PENALITES)
+
+    # ---------- matchs perdus par pénalité
+    # Le score officiel (od-oe, colonne pen = club sanctionné) s'affiche partout en façade (scores, résultats, classement).
+    # Les buts du terrain restent dans base.buts pour les analyses (timeline, stats du match, stats des clubs).
+    # Les classements et fiches joueurs utilisent base.buts_off : sans les buts des matchs perdus par pénalité.
+    @property
+    def buts_off(self) -> pd.DataFrame:
+        cles = {(p["journee"], p["dom"]) for p in self.penalites}
+        if not cles:
+            return self.buts
+        return self.buts[[(j, d) not in cles for j, d in zip(self.buts.journee, self.buts.club_dom)]]
 
     # ---------- état
     @property
@@ -251,12 +265,18 @@ class Base:
         """lieu : 'tous' | 'dom' | 'ext'. jusqua : dernière journée prise en compte."""
         m = self.matchs if jusqua is None else self.matchs[self.matchs.journee <= jusqua]
         lignes = []
+        fin = jusqua if jusqua is not None else (int(m.journee.max()) if len(m) else 0)
+        penal = {(p["journee"], p["dom"], p["ext"]): p["perdant"] for p in self.penalites if p["effet"] <= fin}
         for r in m.itertuples():
-            for club, bp, bc, cote in ((r.dom, r.bd, r.be, "dom"), (r.ext, r.be, r.bd, "ext")):
+            perdant, bd, be = penal.get((r.journee, r.dom, r.ext)), r.bd, r.be
+            if perdant:         # match perdu par pénalité : 0 but pour le fautif, 3 au minimum pour l'adversaire
+                bd, be = (0, max(3, be)) if perdant == r.dom else (max(3, bd), 0)
+            for club, bp, bc, cote in ((r.dom, bd, be, "dom"), (r.ext, be, bd, "ext")):
                 if lieu != "tous" and lieu != cote:
                     continue
                 res = "V" if bp > bc else ("N" if bp == bc else "D")
-                lignes.append(dict(club=club, adv=r.ext if cote == "dom" else r.dom, journee=r.journee, BP=bp, BC=bc, res=res))
+                lignes.append(dict(club=club, adv=r.ext if cote == "dom" else r.dom, journee=r.journee, BP=bp, BC=bc, res=res,
+                                   malus=C.POINTS_PENALITE if club == perdant else 0))
         df = pd.DataFrame(lignes)
         out = []
         for club in self.clubs.club_court:
@@ -264,10 +284,11 @@ class Base:
             n = lambda x: int((d.res == x).sum()) if len(d) else 0
             out.append(dict(club=club, J=len(d), G=n("V"), N=n("N"), P=n("D"),
                             BP=int(d.BP.sum()) if len(d) else 0, BC=int(d.BC.sum()) if len(d) else 0,
+                            malus=int(d.malus.sum()) if len(d) else 0,
                             forme="".join(d.res.tolist()[-5:]) if len(d) else ""))
         t = pd.DataFrame(out)
         t["Diff"] = t.BP - t.BC
-        t["Pts"] = t.G * C.POINTS["V"] + t.N * C.POINTS["N"]
+        t["Pts"] = t.G * C.POINTS["V"] + t.N * C.POINTS["N"] + t.pop("malus")
         # Départage FFF (règlement général des championnats nationaux futsal, art. 6.3) :
         # points puis différence de buts des confrontations directes (classement général) entre clubs à égalité, puis différence générale, buts marqués.
         t["Pts_p"], t["Diff_p"] = 0, 0
@@ -278,7 +299,7 @@ class Base:
             dd = df[df.club.isin(ex) & df.adv.isin(ex)]
             for club in ex:
                 d = dd[dd.club == club]
-                t.loc[t.club == club, "Pts_p"] = int((d.res == "V").sum()) * C.POINTS["V"] + int((d.res == "N").sum()) * C.POINTS["N"]
+                t.loc[t.club == club, "Pts_p"] = int((d.res == "V").sum()) * C.POINTS["V"] + int((d.res == "N").sum()) * C.POINTS["N"] + int(d.malus.sum())
                 t.loc[t.club == club, "Diff_p"] = int(d.BP.sum() - d.BC.sum())
         t = t.sort_values(["Pts", "Pts_p", "Diff_p", "Diff", "BP", "club"], ascending=[False, False, False, False, False, True])
         t = t.drop(columns=["Pts_p", "Diff_p"])
@@ -288,13 +309,14 @@ class Base:
     # ---------- joueurs
     def stats_joueurs(self) -> pd.DataFrame:
         """Tableau complet façon FBref : 1 ligne par joueur ayant marqué ou passé."""
-        b = self.buts[self.buts.id_buteur.notna()]
-        p = self.buts[self.buts.id_passeur.notna()]
+        bo = self.buts_off
+        b = bo[bo.id_buteur.notna()]
+        p = bo[bo.id_passeur.notna()]
         mj_club = self.classement().set_index("club").J
         rows = []
         ids = set(b.id_buteur) | set(p.id_passeur)
         jref = self.joueurs.set_index("id_joueur")
-        tot_club = self.buts.groupby("club_marque").size()
+        tot_club = bo.groupby("club_marque").size()
         par_buteur = {k: g for k, g in b.groupby("id_buteur")}      # regroupés une seule fois (rapide)
         par_passeur = {k: g for k, g in p.groupby("id_passeur")}
         vide = b.iloc[0:0]
@@ -369,6 +391,21 @@ class Base:
 
 
 # ----------------------------------------------------------------- assemblage
+def lire_penalites(path, vers_court: dict) -> list[dict]:
+    """Onglet PENALITES du fichier buts (facultatif) : journee_match, equipe_domicile, equipe_exterieure, equipe_sanctionnee, compte_a_partir_de_J."""
+    xl = pd.ExcelFile(path)
+    if C.ONGLET_PENALITES not in xl.sheet_names:
+        return []
+    t = pd.read_excel(xl, C.ONGLET_PENALITES).dropna(subset=["journee_match"])
+    out = []
+    for r in t.itertuples():
+        dom, ext, perdant = (vers_court.get(str(x).strip()) for x in (r.equipe_domicile, r.equipe_exterieure, r.equipe_sanctionnee))
+        if dom and ext and perdant in (dom, ext):
+            effet = r.journee_match if pd.isna(r.compte_a_partir_de_J) else r.compte_a_partir_de_J
+            out.append(dict(journee=int(r.journee_match), dom=dom, ext=ext, perdant=perdant, effet=int(effet)))
+    return out
+
+
 def charger(f_buts=C.FICHIER_BUTS, f_passes=C.FICHIER_PASSES, f_fiches=C.FICHIER_FICHES) -> Base:
     anomalies = []
     bg, bc = lire_buts(f_buts)
@@ -484,8 +521,14 @@ def charger(f_buts=C.FICHIER_BUTS, f_passes=C.FICHIER_PASSES, f_fiches=C.FICHIER
                          mt_e=int(mt.score_ext_apres.max()) if len(mt) else 0,
                          nb_buts=len(m)))
     matchs = pd.DataFrame(rows).sort_values(["journee", "dom"]).reset_index(drop=True)
+    penalites = lire_penalites(f_buts, officiel_vers_court)
+    pen = {(p["journee"], p["dom"]): p["perdant"] for p in penalites}
+    matchs["pen"] = [pen.get((r.journee, r.dom), "") for r in matchs.itertuples()]
+    matchs["od"] = [0 if r.pen == r.dom else (max(3, r.bd) if r.pen else r.bd) for r in matchs.itertuples()]
+    matchs["oe"] = [0 if r.pen == r.ext else (max(3, r.be) if r.pen else r.be) for r in matchs.itertuples()]
     b = contexte.enrichir_buts(b, matchs)       # égalisateur, but vainqueur, score avant le but...
     anomalies += controles.controle_calendrier(matchs, len(clubs))
     anomalies += controles.controle_joueurs(b)
 
-    return Base(buts=b, matchs=matchs, joueurs=joueurs, clubs=clubs, compos=compos, anomalies=anomalies)
+    return Base(buts=b, matchs=matchs, joueurs=joueurs, clubs=clubs, compos=compos, anomalies=anomalies,
+                penalites=penalites)

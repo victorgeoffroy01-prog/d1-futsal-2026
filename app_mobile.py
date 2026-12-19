@@ -1,8 +1,8 @@
 """
-D1 Futsal · appli mobile.
+D1 Futsal, appli mobile.
 Lancer en local : streamlit run app_mobile.py
-Adresses partageables : /matchs?j=3 · /match?j=3&dom=GARGES · /classements?vue=passeurs
-                        /club?id=LAVAL · /joueur?id=bilal-bakkali · /methodo
+Adresses partageables : /matchs?j=3, /match?j=3&dom=GARGES, /classements?vue=passeurs
+                        /club?id=LAVAL, /joueur?id=bilal-bakkali, /methodo
 La navigation se fait sans rechargement (voir nav.py).
 """
 from __future__ import annotations
@@ -251,6 +251,7 @@ def page_une():
     o = Sortie()
     j = param_int("j", DERNIERE)
     m = base.matchs[base.matchs.journee == j]
+    m = m.assign(bd=m.od, be=m.oe)        # La Une : score officiel (match perdu par pénalité)
     b = base.buts[base.buts.journee == j]
     entete(o, "D1 Futsal", f"Saison {C.SAISON}")
     o.rangee([(ui.pill_item(f"J{x}", x == j), "une", {"j": x}, "content") for x in base.journees], style="pills")
@@ -267,7 +268,7 @@ def page_une():
             f'<div style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px">'
             f'<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px">{ui.logo_or_badge(top.dom, 44, 12, False)}<span style="font-weight: 600; font-size: 13px">{ui.lien_club(top.dom, e(NOMS[top.dom]))}</span></div>'
             f'<div style="text-align: center"><div style="font-family: {SERIF}; font-size: 54px; line-height: 1">{top.bd}-{top.be}</div>'
-            f'<div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: #D9D2C6; margin-top: 4px">MI-TEMPS {top.mt_d}-{top.mt_e}</div></div>'
+            f'<div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: #D9D2C6; margin-top: 4px">{"PÉNALITÉ" if top.pen else f"MI-TEMPS {top.mt_d}-{top.mt_e}"}</div></div>'
             f'<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px">{ui.logo_or_badge(top.ext, 44, 12, False)}<span style="font-weight: 600; font-size: 13px">{ui.lien_club(top.ext, e(NOMS[top.ext]))}</span></div></div>'
             + (f'<div style="font-family: {SERIF}; font-size: 21px; line-height: 1.15; margin-top: 14px">{e(titre)}</div>' if titre else "")
             + (f'<div style="font-size: 13px; color: #D9D2C6; margin-top: 6px">{e(chapo)}</div>' if chapo else "")
@@ -279,11 +280,11 @@ def page_une():
     if fr_html:
         o.lien(f'<div style="margin: 12px 16px 0">{fr_html}</div>', "edfmatch", id=fr_id)
     # 3. résultats de la journée
-    o.add(ui.section(ui.kicker(f"Résultats · J{j}"), pad="24px 16px 10px") + f'<div style="border-top: 1px solid {LINE}"></div>')
+    o.add(ui.section(ui.kicker(f"Résultats - J{j}"), pad="24px 16px 10px") + f'<div style="border-top: 1px solid {LINE}"></div>')
     for r in m.sort_values("nb_buts", ascending=False).itertuples():
         o.lien(ui.match_row(r, NOMS, (r.journee, r.dom) in RAPPORTS), "match", j=r.journee, dom=r.dom)
     # 4. classement (top 5)
-    o.add(ui.section(ui.kicker(f"Classement · après J{DERNIERE}"), pad="24px 16px 6px"))
+    o.add(ui.section(ui.kicker(f"Classement - après J{DERNIERE}"), pad="24px 16px 6px"))
     for r in CLASSEMENT.head(5).itertuples():
         o.lien(f'<div style="display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid {LINE}; {"box-shadow: inset 4px 0 0 " + RED if r.Rg <= C.NB_PLAYOFFS else ""}">'
                f'<span style="width: 18px; font-family: {COND}; font-weight: 700">{r.Rg}</span>{ui.logo_or_badge(r.club, 24, 8)}'
@@ -308,14 +309,14 @@ def page_une():
     o.lien(lien_rouge("TOUS LES BUTEURS"), "classements", vue="buteurs")
     for titre_l, col, d, vue, sous in [
             ("Meilleurs passeurs", "Passes", STATS[STATS.Passes > 0].sort_values(["Passes", "Buts", "joueur"], ascending=[False, False, True]), "passeurs",
-             lambda r: f"{r.Buts} b · {r.Passes} p"),
+             lambda r: f"{r.Buts} b, {r.Passes} p"),
             ("Buts décisifs", "Decisifs", contexte.classer_decisifs(STATS), "decisifs",
-             lambda r: f"{int(r.Dec_V)} victoire{'s' if r.Dec_V > 1 else ''} · {int(r.Dec_N)} nul{'s' if r.Dec_N > 1 else ''} · {int(r.Pts_rapportes)} pt{'s' if r.Pts_rapportes > 1 else ''}"
-             + (f" · {int(r.PD_dec)} passe{'s' if r.PD_dec > 1 else ''} déc." if r.PD_dec else ""))]:
+             lambda r: f"{int(r.Dec_V)} victoire{'s' if r.Dec_V > 1 else ''}, {int(r.Dec_N)} nul{'s' if r.Dec_N > 1 else ''}, {int(r.Pts_rapportes)} pt{'s' if r.Pts_rapportes > 1 else ''}"
+             + (f", {int(r.PD_dec)} passe{'s' if r.PD_dec > 1 else ''} déc." if r.PD_dec else ""))]:
         o.add(ui.section(ui.kicker(titre_l), pad="24px 16px 4px"))
         for k, (_, r) in enumerate(d.head(3).iterrows(), 1):
             rg = int(r.rang) if "rang" in r else k
-            o.lien(ui.rank_row(rg, r.joueur, "", int(r[col]), rg == 1, sous_html=f"{ui.lien_club(r.club, e(NOMS.get(r.club, r.club)))} · {sous(r)}"), "joueur", id=r.id_joueur)
+            o.lien(ui.rank_row(rg, r.joueur, "", int(r[col]), rg == 1, sous_html=f"{ui.lien_club(r.club, e(NOMS.get(r.club, r.club)))}, {sous(r)}"), "joueur", id=r.id_joueur)
         o.lien(lien_rouge("TOUT LE CLASSEMENT"), "classements", vue=vue)
     # 6. records et séries, condensés
     section_records(o, j)
@@ -333,7 +334,7 @@ def section_records(o: Sortie, j):
         return
     plus = qp.get("rec") == "1"
     recs = CTX["records"] if plus else CTX["records"][:4]
-    o.add(ui.section(ui.kicker("Records et séries · depuis la J1"), pad="24px 16px 10px") + blocs.series_ligne(CTX["series"], "0 16px 6px"))
+    o.add(ui.section(ui.kicker("Records et séries - depuis la J1"), pad="24px 16px 10px") + blocs.series_ligne(CTX["series"], "0 16px 6px"))
     for r in recs:
         if r.get("lien"):
             o.lien(blocs.record_ligne(r, compact=True), "match", j=r["lien"][0], dom=r["lien"][1])
@@ -375,16 +376,23 @@ def page_match():
         d = b[b.club_marque == club]
         court = lambda n: n if n == "CSC" or len(n.split()) == 1 else " ".join(n.split()[1:])
         parts = [f'{ui.lien_joueur(g.id_buteur.iloc[0], e(court(n)))} ' + " ".join(f"{x}\u2019" for x in g.minute) for n, g in d.groupby("buteur", sort=False)]
-        return f'<div style="text-align: {align}">{" · ".join(parts)}</div>'
-    entete(o, f"{NOMS[m.dom]} - {NOMS[m.ext]}", f"Journée {j} · Terminé", retour=("matchs", {"j": j}))
+        return f'<div style="text-align: {align}">{", ".join(parts)}</div>'
+    entete(o, f"{NOMS[m.dom]} - {NOMS[m.ext]}", f"Journée {j}, terminé", retour=("matchs", {"j": j}))
     cm = dict(zip((m.dom, m.ext), ui.couleurs_match(m.dom, m.ext)))
     equipe = lambda club, dark: (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 18px">'
                                  f'{ui.logo_or_badge(club, 52, 13, dark)}<span style="font-weight: 600; text-align: center">{ui.lien_club(club, e(NOMS[club]))}</span>'
                                  f'<div style="width: 56px">{ui.bande_club(cols=cm[club], h=5)}</div></div>')
-    score = (f'<div style="text-align: center; padding-top: 18px"><div style="font-family: {SERIF}; font-size: 60px; line-height: 1">{m.bd}<span style="color: {MUTED}">-</span>{m.be}</div>'
-             f'<div style="font-family: {COND}; font-weight: 600; font-size: 12px; color: {MUTED}; letter-spacing: 0.08em; margin-top: 4px">MI-TEMPS {m.mt_d}-{m.mt_e}</div></div>')
+    od, oe = ui.score_officiel(m)
+    sous = (f'<div style="font-family: {COND}; font-weight: 700; font-size: 12px; color: {RED}; letter-spacing: 0.08em; margin-top: 4px">PÉNALITÉ</div>'
+            f'<div style="font-family: {COND}; font-weight: 600; font-size: 11px; color: {MUTED}; letter-spacing: 0.06em; margin-top: 2px">SUR LE TERRAIN {m.bd}-{m.be}</div>') if m.pen else \
+           f'<div style="font-family: {COND}; font-weight: 600; font-size: 12px; color: {MUTED}; letter-spacing: 0.08em; margin-top: 4px">MI-TEMPS {m.mt_d}-{m.mt_e}</div>'
+    score = (f'<div style="text-align: center; padding-top: 18px"><div style="font-family: {SERIF}; font-size: 60px; line-height: 1">{od}<span style="color: {MUTED}">-</span>{oe}</div>'
+             + sous + '</div>')
     with st.container(key="scorebox"):
         o.rangee([(equipe(m.dom, True), "club", {"id": m.dom}, 100), (score, None, None, "stretch"), (equipe(m.ext, False), "club", {"id": m.ext}, 100)], style="cards")
+        if m.pen:
+            o.add(f'<div style="padding: 10px 16px 0; font-size: 12px; color: {MUTED}; text-align: center">Match perdu par pénalité par {e(NOMS[m.pen])} (décision FFF). '
+                  f'Buteurs et stats ci-dessous : ceux du terrain ({m.bd}-{m.be}), non comptés dans les classements des joueurs.</div>')
         o.add(f'<div style="display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; padding: 12px 16px 14px; font-size: 12px; color: {MUTED}">'
               f'{buteurs(m.dom, "right")}{buteurs(m.ext, "left")}</div>')
         o.flush()
@@ -408,7 +416,7 @@ def page_match():
         for r in b.itertuples():
             if r.periode == 2 and not mt:
                 o.add(f'<div style="display: flex; align-items: center; gap: 10px; margin: 6px 16px"><div style="flex: 1; height: 1px; background: {INK}"></div>'
-                      f'<div style="font-family: {COND}; font-weight: 700; font-size: 11px; letter-spacing: 0.12em">MI-TEMPS · {m.mt_d}-{m.mt_e}</div><div style="flex: 1; height: 1px; background: {INK}"></div></div>')
+                      f'<div style="font-family: {COND}; font-weight: 700; font-size: 11px; letter-spacing: 0.12em">MI-TEMPS {m.mt_d}-{m.mt_e}</div><div style="flex: 1; height: 1px; background: {INK}"></div></div>')
                 mt = True
             home = r.club_marque == m.dom
             passe = f'<span style="font-size: 12px">passe {ui.lien_joueur(r.id_passeur, e(r.passeur))}</span>' if isinstance(r.passeur, str) else ""
@@ -472,7 +480,7 @@ def page_classements():
     o = Sortie()
     vue = param_choix("vue", ["equipes", "buteurs", "passeurs", "bp", "decisifs"], "equipes")
     lieu = param_choix("lieu", ["tous", "dom", "ext"], "tous")
-    entete(o, "Classements", f"D1 · Après J{DERNIERE}")
+    entete(o, "Classements", f"D1, après J{DERNIERE}")
     o.rangee([(ui.seg_item(lab, k == vue), "classements", {"vue": k}) for k, lab in
               [("equipes", "Équipes"), ("buteurs", "Buteurs"), ("passeurs", "Passeurs"), ("bp", "B+P"), ("decisifs", "Décisifs")]], style="seg")
     if vue == "equipes":
@@ -502,8 +510,8 @@ def page_classements():
               f'À égalité : le plus de buts de la victoire, puis le but le plus tardif.</div>'
               f'<div style="margin-top: 10px; border-top: 1px solid {LINE}"></div>')
         for _, r in d.iterrows():
-            sous = (f"{int(r.Dec_V)} victoire{'s' if r.Dec_V > 1 else ''} · {int(r.Dec_N)} nul{'s' if r.Dec_N > 1 else ''} · {int(r.Pts_rapportes)} pt{'s' if r.Pts_rapportes > 1 else ''}") + (f" · {int(r.PD_dec)} passe{'s' if r.PD_dec > 1 else ''} déc." if r.PD_dec else "")
-            o.lien(ui.rank_row(int(r.rang), r.joueur, "", int(r.Decisifs), r.rang == 1, sous_html=f"{ui.lien_club(r.club, e(NOMS.get(r.club, r.club)))} · {sous}"),
+            sous = (f"{int(r.Dec_V)} victoire{'s' if r.Dec_V > 1 else ''}, {int(r.Dec_N)} nul{'s' if r.Dec_N > 1 else ''}, {int(r.Pts_rapportes)} pt{'s' if r.Pts_rapportes > 1 else ''}") + (f", {int(r.PD_dec)} passe{'s' if r.PD_dec > 1 else ''} déc." if r.PD_dec else "")
+            o.lien(ui.rank_row(int(r.rang), r.joueur, "", int(r.Decisifs), r.rang == 1, sous_html=f"{ui.lien_club(r.club, e(NOMS.get(r.club, r.club)))}, {sous}"),
                    "joueur", id=r.id_joueur)
     else:
         col, tri = {"buteurs": ("Buts", ["Buts", "Passes"]), "passeurs": ("Passes", ["Passes", "Buts"]), "bp": ("B+P", ["B+P", "Buts"])}[vue]
@@ -514,7 +522,7 @@ def page_classements():
             v = int(r[col])
             rang = i if v != prev else rang
             prev = v
-            o.lien(ui.rank_row(rang, r.joueur, "", v, rang == 1, sous_html=f"{ui.lien_club(r.club, e(NOMS.get(r.club, r.club)))} · {r.Buts} b · {r.Passes} p"), "joueur", id=r.id_joueur)
+            o.lien(ui.rank_row(rang, r.joueur, "", v, rang == 1, sous_html=f"{ui.lien_club(r.club, e(NOMS.get(r.club, r.club)))}, {r.Buts} b, {r.Passes} p"), "joueur", id=r.id_joueur)
     pieds(o)
 
 
@@ -530,7 +538,7 @@ def page_clubs():
         for r in clubs.iloc[k:k + 2].itertuples():
             paire.append((f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px; background: {PAPER}; border: 1.5px solid {INK}; border-radius: 12px">'
                           f'{ui.logo_or_badge(r.club, 48, 12)}<span style="font-weight: 700; text-align: center">{e(NOMS[r.club])}</span>'
-                          f'<span style="font-family: {COND}; font-size: 12px; color: {MUTED}">{r.Rg}{ui.ordinal(r.Rg)} · {r.Pts} pts</span></div>', "club", {"id": r.club}))
+                          f'<span style="font-family: {COND}; font-size: 12px; color: {MUTED}">{r.Rg}{ui.ordinal(r.Rg)}, {r.Pts} pts</span></div>', "club", {"id": r.club}))
         o.rangee(paire, style="grid")
     pieds(o)
 
@@ -545,7 +553,7 @@ def page_club():
     s = base.stats_club(club)
     cl = s["classement"]
     info = base.clubs.set_index("club_court").loc[club]
-    meta = " · ".join(x for x in [info.get("salle"), f"Coach {info.get('coach')}" if isinstance(info.get("coach"), str) else None] if isinstance(x, str) and x)
+    meta = ", ".join(x for x in [info.get("salle"), f"Coach {info.get('coach')}" if isinstance(info.get("coach"), str) else None] if isinstance(x, str) and x)
     entete(o, "Club", retour=("clubs", {}))
     o.add(ui.bande_club(club, 8) + f'<section style="background: {INK}; color: #fff; padding: 18px 16px 16px"><div style="display: flex; align-items: center; gap: 14px">'
           f'{ui.logo_or_badge(club, 64, 14, False, lien=False)}<div><div style="font-family: {SERIF}; font-size: 30px; line-height: 1">{e(NOMS[club])}</div>'
@@ -563,7 +571,7 @@ def page_club():
         o.add(ui.section(ui.kicker("Joueurs clés"), pad="22px 16px 4px"))
         top = STATS[STATS.club == club].sort_values(["B+P", "Buts"], ascending=False).head(5)
         for i, (_, r) in enumerate(top.iterrows(), 1):
-            o.lien(ui.rank_row(i, r.joueur, f"{r.Buts} but{'s' if r.Buts > 1 else ''} · {r.Passes} passe{'s' if r.Passes > 1 else ''}", r["B+P"], i == 1), "joueur", id=r.id_joueur)
+            o.lien(ui.rank_row(i, r.joueur, f"{r.Buts} but{'s' if r.Buts > 1 else ''}, {r.Passes} passe{'s' if r.Passes > 1 else ''}", r["B+P"], i == 1), "joueur", id=r.id_joueur)
     elif onglet == "contexte":
         ctx = contexte.contexte_club(CTX["dr"], base.buts, club)
         du = contexte.duos(base.buts, club)
@@ -591,7 +599,8 @@ def page_club():
         o.add(ui.section(ui.kicker("Matchs"), pad="16px 16px 4px"))
         for r in s["matchs"].itertuples():
             home = r.dom == club
-            f_, a_ = (r.bd, r.be) if home else (r.be, r.bd)
+            od, oe = ui.score_officiel(r)
+            f_, a_ = (od, oe) if home else (oe, od)
             opp = r.ext if home else r.dom
             res = "V" if f_ > a_ else ("N" if f_ == a_ else "D")
             o.lien(f'<div style="display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid {LINE}">'
@@ -611,13 +620,13 @@ def _section_d1(o: Sortie, i, club, mj):
     lignes = analyse.lignes_joueur(ANALYSES, i)
     if not lignes:
         return
-    o.add(ui.section(ui.kicker(f"Matchs analysés · {len(lignes)} sur {mj}") + f'<div style="font-size: 13px; color: {MUTED}; margin-top: 8px">'
+    o.add(ui.section(ui.kicker(f"Matchs analysés - {len(lignes)} sur {mj}") + f'<div style="font-size: 13px; color: {MUTED}; margin-top: 8px">'
                      f'Stats détaillées des matchs diffusés et analysés. Elles ne sont pas ajoutées aux totaux de saison.</div>'
                      + blocs.cumul_analyses(lignes), pad="22px 0 0" if ORDI else "22px 16px 0"))
     for j, dom, k, jr in lignes:
         m = base.matchs[(base.matchs.journee == j) & (base.matchs.dom == dom)].iloc[0]
         adv = m.ext if k == 0 else m.dom
-        score = f"{m.bd}-{m.be}"
+        score = "{}-{}".format(*ui.score_officiel(m))
         o.lien(f'<div style="padding: 0 {"16px" if not ORDI else "0"}">' + analyse.carte_joueur_match(j, "DOM" if k == 0 else "EXT", NOMS[adv], score, jr) + "</div>",
                "match", j=j, dom=dom, onglet="rapport", eq=k)
 
@@ -642,7 +651,7 @@ def page_joueurs():
         d = STATS.sort_values(["B+P", "Buts"], ascending=False).head(30)
     o.add(ui.section(ui.kicker("Résultats" if q else "Buts + passes"), pad="10px 16px 6px"))
     for i, (_, r) in enumerate(d.iterrows(), 1):
-        o.lien(ui.rank_row(i, r.joueur, "", r["B+P"], sous_html=f"{ui.lien_club(r.club, e(NOMS.get(r.club, r.club)))} · {r.Buts} b · {r.Passes} p"), "joueur", id=r.id_joueur)
+        o.lien(ui.rank_row(i, r.joueur, "", r["B+P"], sous_html=f"{ui.lien_club(r.club, e(NOMS.get(r.club, r.club)))}, {r.Buts} b, {r.Passes} p"), "joueur", id=r.id_joueur)
     if q and d.empty:
         o.add(ui.section(ui.empty("Aucun joueur trouvé.")))
     pieds(o)
@@ -658,11 +667,11 @@ def page_joueur():
     club = j.club_court
     onglet = param_choix("onglet", ["resume", "buts", "passes"], "resume")
     s = STATS.set_index("id_joueur").loc[i] if i in set(STATS.id_joueur) else None
-    bj = base.buts[base.buts.id_buteur == i].sort_values(["journee", "minute"])
-    pj = base.buts[base.buts.id_passeur == i].sort_values(["journee", "minute"])
+    bj = base.buts_off[base.buts_off.id_buteur == i].sort_values(["journee", "minute"])
+    pj = base.buts_off[base.buts_off.id_passeur == i].sort_values(["journee", "minute"])
     num = f"N° {int(j.numero)}" if pd.notna(j.get("numero")) else None
     poste = j.get("poste") if isinstance(j.get("poste"), str) else None
-    sur = " · ".join(x for x in [num, poste] if x)
+    sur = ", ".join(x for x in [num, poste] if x)
     entete(o, "Joueur", retour=("joueurs", {}))
     o.add(f'<section style="padding: 16px; display: flex; gap: 14px; align-items: center; background: {PAPER}; border-bottom: 1px solid {LINE}">{ui.photo(i)}'
           f'<div style="flex: 1; min-width: 0">' + (f'<div style="font-family: {COND}; font-weight: 700; font-size: 12px; letter-spacing: 0.12em; color: {RED}">{e(sur)}</div>' if sur else "")
@@ -681,7 +690,7 @@ def page_joueur():
                          pad="16px 16px 0"))
         if nb:
             o.add(ui.section(blocs.buts_qui_comptent(s, int(bj.ouverture.sum()), int((bj.periode == 1).sum()), int((bj.periode == 2).sum()), 28,
-                                                     contexte.liste_decisifs(base.buts, i), NOMS)))
+                                                     contexte.liste_decisifs(base.buts_off, i), NOMS)))
             o.add(ui.section(ui.kicker("Quand il marque") + f'<div style="margin-top: 10px">{blocs.frise_buts(bj, NOMS, ORIG)}</div>'))
             og = bj.origine_but.value_counts()
             o.add(ui.section(ui.kicker("Comment il marque") + '<div style="margin-top: 12px">'
@@ -689,11 +698,11 @@ def page_joueur():
         elif s is not None and s.PD_dec:     # passeur sans but : ses passes décisives sur des buts décisifs
             o.add(ui.section(ui.kicker("Passes sur des buts décisifs")
                              + f'<div style="font-size: 13px; margin-top: 8px"><b>{int(s.Pts_rapportes)} points rapportés</b> par ses passes</div>'
-                             + blocs.detail_decisifs(contexte.liste_decisifs(base.buts, i), NOMS)))
+                             + blocs.detail_decisifs(contexte.liste_decisifs(base.buts_off, i), NOMS)))
         if npas:
             c = pj.groupby("buteur").size().sort_values(ascending=False)
             o.add(ui.section(ui.kicker("Ses passes pour") + '<div style="margin-top: 12px">' + ui.hbars([(k, int(v), INK) for k, v in c.items()], int(c.max()), label_w=170) + "</div>"))
-        duo = contexte.duo_joueur(base.buts, i)
+        duo = contexte.duo_joueur(base.buts_off, i)
         if duo:
             o.add(ui.section(blocs.duo_favori(duo), pad="0 16px"))
         section_analyses(o, i, club, mj)
@@ -708,7 +717,7 @@ def page_joueur():
                       else f"but {ui.de(r.buteur)}{ui.lien_joueur(r.id_buteur, e(r.buteur))}")
             o.lien(f'<div style="display: grid; grid-template-columns: 30px 38px minmax(0,1fr) 44px; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid {LINE}">'
                    f'<span style="font-family: {COND}; font-weight: 700; color: {MUTED}">J{r.journee}</span><span style="font-family: {COND}; font-weight: 700; color: {RED}">{r.minute}\u2019</span>'
-                   f'<span><span style="display: block; font-weight: 600">vs {ui.lien_club(opp, e(NOMS[opp]))}</span><span style="font-size: 12px; color: {MUTED}">{e(lib_origine(r.origine_but))} · {detail}</span></span>'
+                   f'<span><span style="display: block; font-weight: 600">vs {ui.lien_club(opp, e(NOMS[opp]))}</span><span style="font-size: 12px; color: {MUTED}">{e(lib_origine(r.origine_but))}, {detail}</span></span>'
                    f'<span style="font-family: {SERIF}; font-size: 17px; text-align: right">{r.score_dom_apres}-{r.score_ext_apres}</span></div>', "match", j=r.journee, dom=r.club_dom)
         if d.empty:
             o.add(ui.section(ui.empty("Rien pour l\u2019instant.")))
@@ -723,14 +732,15 @@ def page_methodo():
     p = lambda t: f'<p style="font-size: 14px; line-height: 1.55">{t}</p>'
     entete(o, "Méthodologie", retour=("une", {}))
     o.add(ui.section(ui.kicker("Les données") + '<div style="margin-top: 10px">'
-          + p("Toutes les données sont collectées à la main par Victor Geoffroy à partir des matchs de D1 Futsal. Elles ne sont pas officielles. "
+          + p("Données parties des feuilles de match officielles de la FFF, puis vérifiées et complétées à la vidéo par Victor Geoffroy. Ce site n’est pas un site officiel. "
               "Chaque but est saisi avec sa minute, son score, son buteur, son passeur et la phase de jeu qui l\u2019a amené.")
           + p("Avant chaque mise en ligne, des contrôles automatiques vérifient l\u2019enchaînement des scores, la cohérence buteur/passeur et le rattachement "
               "de chaque joueur à un seul club. Si un contrôle échoue, rien n\u2019est publié.")
+          + p("Les passes décisives sont toutes relevées. Quand un but est noté sans passe, c’est qu’il n’y a pas eu de passe décisive : action individuelle, ballon repoussé, but contre son camp.")
           + p("Classement : 3 points la victoire, 1 le nul. À égalité de points : confrontations directes (points puis différence de buts), puis différence de buts générale, puis buts marqués (règlement FFF).")
           + "".join(p(t) for t in blocs.DEFINITIONS)
           + p("Crédits : clubs, joueurs, FFF. Photos et logos avec l\u2019accord de leurs auteurs.") + "</div>"
-          + ui.tiles(ui.tile(lig["nb_buts"], "buts saisis", "red"), ui.tile(lig["nb_matchs"], "matchs"), ui.tile(f'{lig["part_avec_passe"]} %', "avec passeur")), pad="16px 16px 0"))
+          + ui.tiles(ui.tile(lig["nb_buts"], "buts saisis", "red"), ui.tile(lig["nb_matchs"], "matchs"), ui.tile(f'{lig["part_avec_passe"]} %', "marqués sur passe décisive")), pad="16px 16px 0"))
     o.add(ui.footer())
     o.fin()
     bascule()
@@ -745,14 +755,14 @@ def page_controle():
         cle = None
     if not cle or qp.get("cle") != cle:
         entete(o, "Accès refusé"); o.fin(); return
-    rows = "".join(f'<div style="padding: 8px 0; border-bottom: 1px solid {LINE}; font-size: 13px"><b style="color: {RED if a.niveau == "BLOQUANT" else INK}">{a.niveau}</b> · {e(a.source)} · {e(a.message)}</div>'
+    rows = "".join(f'<div style="padding: 8px 0; border-bottom: 1px solid {LINE}; font-size: 13px"><b style="color: {RED if a.niveau == "BLOQUANT" else INK}">{a.niveau}</b>, {e(a.source)}, {e(a.message)}</div>'
                    for a in base.anomalies + ANOM_RAPPORTS + EDF["anomalies"]) or ui.empty("Aucune anomalie.")
     st.html(visites.SCRIPT_MOI, unsafe_allow_javascript=True)     # cet appareil = Victor : ses visites ne sont plus comptées
     entete(o, "Contrôle des données")
     section_visites(o)
     o.add(ui.section(ui.kicker(f"{len(base.anomalies) + len(ANOM_RAPPORTS) + len(EDF['anomalies'])} anomalie(s)") + rows
                      + ui.kicker(f"Rapports publiés : {len(RAPPORTS)}", mt=22) + "".join(
-                         f'<div style="padding: 6px 0; font-size: 13px">J{k[0]} · {e(NOMS[k[1]])} · {e(os.path.basename(v))}</div>' for k, v in sorted(RAPPORTS.items())),
+                         f'<div style="padding: 6px 0; font-size: 13px">J{k[0]}, {e(NOMS[k[1]])}, {e(os.path.basename(v))}</div>' for k, v in sorted(RAPPORTS.items())),
                      pad="16px 16px 0"))
     o.add(ui.section(ui.kicker("Textes à valider") + f'<p style="font-size: 13px; color: {MUTED}">Relis, corrige directement dans la case, '
                      f'coche « Publier » pour les textes que tu acceptes, puis enregistre. Un texte non coché n\u2019est jamais affiché.</p>'))
@@ -788,20 +798,20 @@ def section_visites(o: Sortie):
         h += ligne(e(d), int(r.visiteurs), int(r.pages), f"{int(r.mobile)} %")
 
     RUBRIQUES = {"une": "La Une", "matchs": "Matchs", "match": "Fiches match", "classements": "Classements", "clubs": "Clubs", "club": "Fiches club",
-                 "joueurs": "Joueurs / Statistiques", "joueur": "Fiches joueur", "methodo": "Méthodologie", "edf": "Équipe de France", "edfmatch": "Équipe de France · match"}
+                 "joueurs": "Joueurs / Statistiques", "joueur": "Fiches joueur", "methodo": "Méthodologie", "edf": "Équipe de France", "edfmatch": "Équipe de France, match"}
 
     def nom_fiche(page, fiche):
         if page == "joueur":
-            return f"Joueur · {JREF.at[fiche, 'nom_affiche'] if fiche in JREF.index else fiche}"
+            return f"Joueur : {JREF.at[fiche, 'nom_affiche'] if fiche in JREF.index else fiche}"
         if page == "club":
-            return f"Club · {NOMS.get(fiche, fiche)}"
+            return f"Club : {NOMS.get(fiche, fiche)}"
         if page == "match" and "-" in fiche:
             j, dom = fiche.split("-", 1)
             mm = base.matchs[(base.matchs.journee.astype(str) == j[1:]) & (base.matchs.dom == dom)]
-            return f"Match · {j} {NOMS.get(dom, dom)}-{NOMS.get(mm.ext.iloc[0], mm.ext.iloc[0])}" if len(mm) else f"Match · {fiche}"
+            return f"Match : {j} {NOMS.get(dom, dom)}-{NOMS.get(mm.ext.iloc[0], mm.ext.iloc[0])}" if len(mm) else f"Match : {fiche}"
         lib = {"une": "La Une", "matchs": "Matchs", "classements": "Classements", "clubs": "Clubs", "joueurs": "Joueurs / Statistiques",
-               "methodo": "Méthodologie", "edf": "Équipe de France", "edfmatch": "Équipe de France · match"}.get(page, page)
-        return lib + (f" · {fiche}" if fiche and page not in ("une",) else "")
+               "methodo": "Méthodologie", "edf": "Équipe de France", "edfmatch": "Équipe de France, match"}.get(page, page)
+        return lib + (f", {fiche}" if fiche and page not in ("une",) else "")
     top = v.groupby(["page", "fiche"]).agg(vues=("page", "size"), visiteurs=("visiteur", "nunique")).reset_index().sort_values("vues", ascending=False)
     h += ui.kicker("Pages les plus vues", mt=20) + ligne("<b>Page</b>", "Vues", "<b>Visiteurs</b>", "")
     for r in top.head(20).itertuples():
@@ -874,6 +884,6 @@ def _version(nom, fonction):
 
 for nom, fonction, titre, chemin in DEFS:
     kwargs = {"default": True} if nom == "une" else {"url_path": chemin}
-    nav.PAGES[nom] = st.Page(_version(nom, fonction), title=f"{titre} · D1 Futsal", **kwargs)
+    nav.PAGES[nom] = st.Page(_version(nom, fonction), title=f"{titre} - D1 Futsal", **kwargs)
 
 st.navigation(list(nav.PAGES.values()), position="hidden").run()

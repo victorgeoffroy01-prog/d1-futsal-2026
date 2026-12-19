@@ -10,6 +10,10 @@ SAISON = "2026-2027"
 NB_CLUBS = 12
 DUREE_MATCH = 40          # 2 x 20 min
 POINTS = {"V": 3, "N": 1, "D": 0}
+# Matchs perdus par pénalité (décision FFF) : saisis dans l'onglet PENALITES du fichier buts.
+# Seul le classement change (3-0 pour l'adversaire, -1 point) : les buts et les stats restent ceux du terrain.
+ONGLET_PENALITES = "PENALITES"
+POINTS_PENALITE = -1
 
 # Liste fermée des origines de but (identique à la liste déroulante du fichier buts)
 ORIGINES = ["attaque placée", "attaque rapide", "transition off", "corner", "touche off",

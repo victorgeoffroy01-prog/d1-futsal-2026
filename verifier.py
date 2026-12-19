@@ -18,8 +18,8 @@ def main() -> int:
     base = data.charger()
     bl = [a for a in base.anomalies if a.niveau == controles.BLOQUANT]
     al = [a for a in base.anomalies if a.niveau == controles.ALERTE]
-    print(f"{len(base.buts)} buts · {len(base.matchs)} matchs · journées {base.journees}")
-    print(f"{len(bl)} bloquant(s) · {len(al)} alerte(s)")
+    print(f"{len(base.buts)} buts, {len(base.matchs)} matchs, journées {base.journees}")
+    print(f"{len(bl)} bloquant(s), {len(al)} alerte(s)")
     for a in bl + al:
         print(" ", a)
 
@@ -41,7 +41,7 @@ def main() -> int:
     ctrl = pd.DataFrame([{"niveau": a.niveau, "source": a.source, "message": a.message} for a in bl + al]) \
         if (bl or al) else pd.DataFrame([{"niveau": "OK", "source": "", "message": "Aucune anomalie."}])
     ligue = pd.DataFrame([{"indicateur": k, "valeur": v} for k, v in lig.items() if not isinstance(v, dict)]
-                         + [{"indicateur": f"origine · {k}", "valeur": v} for k, v in lig["origines"].items()]
+                         + [{"indicateur": f"origine, {k}", "valeur": v} for k, v in lig["origines"].items()]
                          + [{"indicateur": f"tranche {k}'", "valeur": v} for k, v in lig["tranches"].items()])
 
     feuilles = {"Contrôles": ctrl, "Classement": base.classement(), "Buteurs": base.buteurs(),

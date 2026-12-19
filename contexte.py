@@ -186,7 +186,11 @@ def deroules(b: pd.DataFrame, matchs: pd.DataFrame) -> pd.DataFrame:
             devant += duree if ecart > 0 else 0; egal += duree if ecart == 0 else 0; derriere += duree if ecart < 0 else 0
             premier = buts[0].club_marque if buts else None
             res = "V" if f > a else ("N" if f == a else "D")
+            # résultat officiel (match perdu par pénalité) : sert aux séries et aux bulles de la courbe ; le reste analyse le terrain
+            pen = getattr(m, "pen", "") or ""
+            fo, ao = ((m.od, m.oe) if club == m.dom else (m.oe, m.od)) if pen else (f, a)
             rows.append(dict(journee=m.journee, dom=m.dom, club=club, adv=adv, BP=f, BC=a, res=res, pts=_pts(f, a),
+                             pen=pen, BP_off=fo, BC_off=ao, res_off="V" if fo > ao else ("N" if fo == ao else "D"),
                              premier=("pour" if premier == club else ("contre" if premier else None)),
                              a_mene=a_mene, a_ete_mene=a_ete_mene, mene_max=mene_max,
                              mt=("devant" if mt_f > mt_a else ("egal" if mt_f == mt_a else "derriere")),
@@ -251,7 +255,8 @@ def rangs(base) -> dict:
 def matchs_du_club(dr: pd.DataFrame, club: str, noms: dict) -> dict:
     """Résultat du club à chaque journée, pour la bulle de la courbe : {journee: "V 4-2 contre LAVAL (dom.)"}."""
     d = dr[dr.club == club]
-    return {r.journee: f"{r.res} {r.BP}-{r.BC} contre {noms.get(r.adv, r.adv)} ({'dom.' if r.club == r.dom else 'ext.'})" for r in d.itertuples()}
+    return {r.journee: f"{r.res_off} {r.BP_off}-{r.BC_off} contre {noms.get(r.adv, r.adv)} ({'dom.' if r.club == r.dom else 'ext.'})"
+                       + (", pénalité" if r.pen else "") for r in d.itertuples()}
 
 
 # ================================================================== records et séries de la D1
@@ -276,35 +281,35 @@ def records(b: pd.DataFrame, matchs: pd.DataFrame, dr: pd.DataFrame, noms: dict)
     x = joueurs.sort_values(["minute", "journee"]).iloc[0] if len(joueurs) else None
     if x is not None:
         out.append(dict(cle="rapide", valeur=f"{x.minute}'", libelle="But le plus rapide",
-                        detail=f"{x.buteur} ({N(x.club_marque)}) · {vs(x)}", lien=(x.journee, x.club_dom)))
+                        detail=f"{x.buteur} ({N(x.club_marque)}), {vs(x)}", lien=(x.journee, x.club_dom)))
     # but de la victoire le plus tardif (match gagné d'un but)
     v = b[b.dec_victoire].sort_values(["minute", "journee"], ascending=[False, True])
     if len(v):
         x = v.iloc[0]
         out.append(dict(cle="vainqueur", valeur=f"{x.minute}'", libelle="But de la victoire le plus tardif",
-                        detail=f"{x.buteur} ({N(x.club_marque)}) · {vs(x)}", lien=(x.journee, x.club_dom)))
+                        detail=f"{x.buteur} ({N(x.club_marque)}), {vs(x)}", lien=(x.journee, x.club_dom)))
     # égalisation la plus tardive
     v = b[b.egalisateur].sort_values(["minute", "journee"], ascending=[False, True])
     if len(v):
         x = v.iloc[0]
         out.append(dict(cle="egalisation", valeur=f"{x.minute}'", libelle="Égalisation la plus tardive",
-                        detail=f"{x.buteur} ({N(x.club_marque)}) · {vs(x)}", lien=(x.journee, x.club_dom)))
+                        detail=f"{x.buteur} ({N(x.club_marque)}), {vs(x)}", lien=(x.journee, x.club_dom)))
     # plus grande remontada (victoire après avoir été mené de k buts)
     r = dr[(dr.res == "V") & (dr.mene_max > 0)].sort_values(["mene_max", "journee"], ascending=[False, True])
     if len(r):
         x = r.iloc[0]
         out.append(dict(cle="remontada", valeur=f"-{x.mene_max}", libelle="Plus grande remontada",
-                        detail=f"{N(x.club)} bat {N(x.adv)} {x.BP}-{x.BC} · J{x.journee}", lien=(x.journee, x.dom)))
+                        detail=f"{N(x.club)} bat {N(x.adv)} {x.BP}-{x.BC}, J{x.journee}", lien=(x.journee, x.dom)))
     # plus large victoire et plus large victoire à l'extérieur
     for cle, lib, d in [("ecart", "Plus large victoire", dr[dr.res == "V"]), ("ecart_ext", "Plus large victoire à l'extérieur", dr[(dr.res == "V") & (dr.club != dr.dom)])]:
         d = d.assign(e=d.BP - d.BC).sort_values(["e", "BP", "journee"], ascending=[False, False, True])
         if len(d):
             x = d.iloc[0]
-            out.append(dict(cle=cle, valeur=f"{x.BP}-{x.BC}", libelle=lib, detail=f"{N(x.club)} bat {N(x.adv)} · J{x.journee}", lien=(x.journee, x.dom)))
+            out.append(dict(cle=cle, valeur=f"{x.BP}-{x.BC}", libelle=lib, detail=f"{N(x.club)} bat {N(x.adv)}, J{x.journee}", lien=(x.journee, x.dom)))
     # match le plus prolifique
     x = matchs.sort_values(["nb_buts", "journee"], ascending=[False, True]).iloc[0]
     out.append(dict(cle="prolifique", valeur=str(x.nb_buts), libelle="Buts dans un match",
-                    detail=f"{N(x.dom)} {x.bd}-{x.be} {N(x.ext)} · J{x.journee}", lien=(x.journee, x.dom)))
+                    detail=f"{N(x.dom)} {x.bd}-{x.be} {N(x.ext)}, J{x.journee}", lien=(x.journee, x.dom)))
     # rafale : le plus de buts d'une équipe en 5 minutes
     best = None
     for (j, d, c), g in b.groupby(["journee", "club_dom", "club_marque"]):
@@ -316,7 +321,7 @@ def records(b: pd.DataFrame, matchs: pd.DataFrame, dr: pd.DataFrame, noms: dict)
     if best and best[0] >= 2:
         n, j, d, c, m0, m1, e = best
         out.append(dict(cle="rafale", valeur=str(n), libelle="Buts d'une équipe en 5 min",
-                        detail=f"{N(c)} ({m0}'-{m1}') · {N(d)}-{N(e)}, J{j}", lien=(j, d)))
+                        detail=f"{N(c)} ({m0}'-{m1}'), {N(d)}-{N(e)}, J{j}", lien=(j, d)))
     # triplé le plus rapide
     best = None
     for (j, d, i), g in joueurs.groupby(["journee", "club_dom", "id_buteur"]):
@@ -328,19 +333,19 @@ def records(b: pd.DataFrame, matchs: pd.DataFrame, dr: pd.DataFrame, noms: dict)
     if best:
         ecart, j, d, nom, c, m0, m2 = best
         out.append(dict(cle="triple", valeur=f"{ecart} min", libelle="Triplé le plus rapide",
-                        detail=f"{nom} ({N(c)}) · {m0}' à {m2}', J{j}", lien=(j, d)))
+                        detail=f"{nom} ({N(c)}), {m0}' à {m2}', J{j}", lien=(j, d)))
     # plus de buteurs différents dans un match (une équipe)
     t = joueurs.groupby(["journee", "club_dom", "club_marque"]).id_buteur.nunique().reset_index(name="n").sort_values(["n", "journee"], ascending=[False, True])
     if len(t):
         x = t.iloc[0]
         out.append(dict(cle="buteurs", valeur=str(x.n), libelle="Buteurs différents dans un match",
-                        detail=f"{N(x.club_marque)} · J{x.journee}", lien=(x.journee, x.club_dom)))
+                        detail=f"{N(x.club_marque)}, J{x.journee}", lien=(x.journee, x.club_dom)))
     # plus de buts en une période (une équipe)
     t = b.groupby(["journee", "club_dom", "club_marque", "periode"]).size().reset_index(name="n").sort_values(["n", "journee"], ascending=[False, True])
     if len(t):
         x = t.iloc[0]
         out.append(dict(cle="periode", valeur=str(x.n), libelle="Buts d'une équipe en une mi-temps",
-                        detail=f"{N(x.club_marque)} · {'1re' if x.periode == 1 else '2e'} MT, J{x.journee}", lien=(x.journee, x.club_dom)))
+                        detail=f"{N(x.club_marque)}, {'1re' if x.periode == 1 else '2e'} MT, J{x.journee}", lien=(x.journee, x.club_dom)))
     # joueur décisif (but ou passe) dans le plus de matchs différents
     dec = pd.concat([b[["journee", "club_dom", "id_buteur", "buteur", "club_marque"]].rename(columns={"id_buteur": "id", "buteur": "nom"}),
                      b[["journee", "club_dom", "id_passeur", "passeur", "club_marque"]].rename(columns={"id_passeur": "id", "passeur": "nom"})]).dropna(subset=["id"])
@@ -362,7 +367,7 @@ def records(b: pd.DataFrame, matchs: pd.DataFrame, dr: pd.DataFrame, noms: dict)
 def series(dr: pd.DataFrame, noms: dict) -> list[dict]:
     """Séries en cours des équipes (après la dernière journée) : victoires, invincibilité, sans victoire."""
     out = []
-    par_club = {c: g.sort_values("journee").res.tolist() for c, g in dr.groupby("club")}
+    par_club = {c: g.sort_values("journee").res_off.tolist() for c, g in dr.groupby("club")}      # résultats officiels
     for cle, lib, ok in [("victoires", "victoires de suite", lambda r: r == "V"),
                          ("invaincu", "matchs sans défaite", lambda r: r != "D"),
                          ("sans_victoire", "matchs sans victoire", lambda r: r != "V")]:
@@ -371,5 +376,5 @@ def series(dr: pd.DataFrame, noms: dict) -> list[dict]:
             n = t[0][0]
             ex = [c for k, c in t if k == n]
             out.append(dict(cle=cle, valeur=str(n), libelle=f"Série en cours : {lib}", clubs=ex,
-                            detail=" · ".join(noms.get(c, c) for c in ex)))
+                            detail=", ".join(noms.get(c, c) for c in ex)))
     return out
