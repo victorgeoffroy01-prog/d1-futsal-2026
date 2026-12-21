@@ -214,6 +214,10 @@ def carte_gardien(g, club_nom, couleur):
             mot = lib if v == 1 else (lib.replace("passe loupée", "passes loupées") if " " in lib else lib + "s")
             hc.append(f"{v} {mot}")
     hors = f'<div style="font-size: 12px; color: {MUTED}; margin-top: 4px">Hors de sa cage : {", ".join(hc)}</div>' if hc else ""
+    n_pp = g.get("buts_pp") or 0
+    if n_pp:
+        hors = (f'<div style="font-size: 12px; color: {MUTED}; margin-top: 4px">Non compté{"s" if n_pp > 1 else ""} : {n_pp} but{"s" if n_pp > 1 else ""} '
+                f'encaissé{"s" if n_pp > 1 else ""} en power play, gardien sorti</div>') + hors
     return (f'<div style="flex: 1; min-width: 0; box-sizing: border-box; background: {PAPER}; border: 1.5px solid {INK}; border-top: 5px solid {couleur}; border-radius: 10px; padding: 12px 14px">'
             f'<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><div><div style="font-weight: 700">{e(nom_rapport(g["nom"]))}</div>'
             f'<div style="font-family: {COND}; font-size: 11px; letter-spacing: 0.08em; color: {MUTED}; text-transform: uppercase">{e(club_nom)}</div></div>'
